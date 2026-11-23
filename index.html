@@ -55,6 +55,38 @@ h1 em{font-style:normal;font-weight:700;color:var(--gold);}
 .chip-h.out{background:none;border:1px solid rgba(255,255,255,.4);}
 #mov-modal{position:fixed;inset:0;background:rgba(55,47,82,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;}
 #mov-modal.hidden{display:none;}
+/* calendario de Fechas */
+.cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+.cal-head h2{text-transform:capitalize;min-width:150px;text-align:center;}
+.cal-nav,.cal-hoy{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:8px;cursor:pointer;font-family:var(--fm);font-size:12px;padding:5px 10px;}
+.cal-nav{font-size:18px;line-height:1;padding:3px 12px 5px;}
+.cal-nav:hover,.cal-hoy:hover{border-color:var(--violet);}
+.cal-resumen{font-family:var(--fm);font-size:11px;color:var(--ml);}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;}
+.cal-dow{font-family:var(--fm);font-size:10px;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.05em;padding:2px 0 4px;}
+.cal-day{min-height:92px;border:1px solid var(--line);border-radius:8px;padding:5px;background:var(--card);cursor:pointer;display:flex;flex-direction:column;gap:3px;overflow:hidden;transition:.12s;}
+.cal-day:hover{border-color:var(--violet);}
+.cal-day.vacio{background:transparent;border-color:transparent;cursor:default;}
+.cal-day.hoy{border:2px solid var(--violet);}
+.cal-day.sel{background:var(--bg);box-shadow:inset 0 0 0 1px var(--violet);}
+.cal-num{display:flex;justify-content:space-between;align-items:baseline;font-family:var(--fm);font-size:11px;color:var(--ml);}
+.cal-num b{font-weight:600;color:var(--ink);}
+.cal-day.hoy .cal-num b{color:var(--violet);}
+.cal-tot{font-size:9.5px;color:var(--danger);}
+.cal-ev{font-size:10.5px;line-height:1.25;padding:2px 5px;border-radius:5px;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);}
+.cal-mas{font-family:var(--fm);font-size:9.5px;color:var(--muted);}
+.cal-dots{display:none;gap:3px;flex-wrap:wrap;}
+.cal-dots i{width:7px;height:7px;border-radius:50%;background:var(--c);display:block;}
+#cal-detalle{margin-top:12px;}
+.cal-leyenda{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-family:var(--fm);font-size:10px;color:var(--ml);}
+.cal-leyenda span{display:inline-flex;align-items:center;gap:5px;}
+.cal-leyenda i{width:9px;height:9px;border-radius:2px;background:var(--c);display:inline-block;}
+@media (max-width:700px){
+  .cal-day{min-height:54px;padding:4px;}
+  .cal-ev,.cal-mas,.cal-tot{display:none;}
+  .cal-dots{display:flex;}
+  .cal-head h2{min-width:0;}
+}
 #imp-modal{position:fixed;inset:0;background:rgba(55,47,82,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;}
 #imp-modal.hidden{display:none;}
 #imp-modal .mm-box{max-width:560px;}
@@ -659,6 +691,18 @@ button.ph-r{font-family:var(--fm);}
       <div><div class="ph-t">Fechas</div><p class="ph-s">Tus pagos y cobros recurrentes en un solo lugar. Si hoy toca alguno, te lo avisa arriba.</p></div>
     </div>
     <div id="fecha-hoy-banner"></div>
+    <div class="card cal-card">
+      <div class="cal-head">
+        <button type="button" class="cal-nav" onclick="calMover(-1)" title="Mes anterior">‹</button>
+        <h2 id="cal-titulo" style="margin:0;"></h2>
+        <button type="button" class="cal-nav" onclick="calMover(1)" title="Mes siguiente">›</button>
+        <button type="button" class="cal-hoy" onclick="calMover(0)">hoy</button>
+        <span style="flex:1"></span>
+        <span id="cal-resumen" class="cal-resumen"></span>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div id="cal-detalle"></div>
+    </div>
     <div class="grid g2">
       <div class="card">
         <h2><i class="bi bi-calendar3"></i> Próximos cobros y pagos</h2>
@@ -1803,8 +1847,68 @@ function editarRevisar(){
   S.revisarNota=raw.trim().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   save();renderRevisar();
 }
+// ── calendario mensual de Fechas ──
+const FECHA_COL={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)'};
+let calMes=null,calSel=null;
+function calMover(d){
+  if(d===0||!calMes){calMes=mesHoy();calSel=today();}
+  else{const [y,m]=calMes.split('-').map(Number);const n=new Date(y,m-1+d,1);calMes=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');calSel=null;}
+  renderCalendario();
+}
+// lo que cae en cada día del mes: recurrentes vigentes ese mes (día 31 → último día) + pagos únicos
+function eventosDelMes(mes){
+  const [y,m]=mes.split('-').map(Number);const ultimo=new Date(y,m,0).getDate();
+  const ev={};
+  const pon=(d,e)=>{(ev[d]=ev[d]||[]).push(e);};
+  S.fechas.filter(f=>vigente(f,mes)).forEach(f=>pon(Math.min(f.dia,ultimo),{nom:f.nom,tipo:f.tipo,monto:f.monto,tarjeta:f.tarjeta,id:f.id,rec:true}));
+  (S.unicos||[]).filter(u=>u.fecha&&u.fecha.slice(0,7)===mes).forEach(u=>pon(+u.fecha.slice(8),{nom:u.nom,tipo:u.tipo||'pago único',monto:u.monto,uid:u.id}));
+  return {ev,ultimo,y,m};
+}
+// cargos = todo lo que no es ingreso (cortes y fechas límite sin monto no suman)
+const esCargo=e=>e.tipo!=='ingreso'&&e.monto;
+function renderCalendario(){
+  const grid=$('#cal-grid');if(!grid)return;
+  if(!calMes){calMes=mesHoy();calSel=today();}
+  const {ev,ultimo,y,m}=eventosDelMes(calMes);
+  $('#cal-titulo').textContent=mesLabel(calMes);
+  const todos=Object.values(ev).flat();
+  const sale=todos.filter(esCargo).reduce((a,e)=>a+e.monto,0),entra=todos.filter(e=>e.tipo==='ingreso'&&e.monto).reduce((a,e)=>a+e.monto,0);
+  $('#cal-resumen').innerHTML=`sale <b style="color:var(--danger)">${money(sale)}</b> · entra <b style="color:var(--pine)">${money(entra)}</b>`;
+  const ini=(new Date(y,m-1,1).getDay()+6)%7; // lunes = 0
+  let h=['lun','mar','mié','jue','vie','sáb','dom'].map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for(let i=0;i<ini;i++)h+='<div class="cal-day vacio"></div>';
+  const hoyISO=today();
+  for(let d=1;d<=ultimo;d++){
+    const iso=calMes+'-'+String(d).padStart(2,'0');
+    const es=(ev[d]||[]).slice().sort((a,b)=>(b.monto||0)-(a.monto||0));
+    const tot=es.filter(esCargo).reduce((a,e)=>a+e.monto,0);
+    const vis=es.slice(0,3);
+    h+=`<div class="cal-day${iso===hoyISO?' hoy':''}${iso===calSel?' sel':''}" onclick="calElegir('${iso}')">
+      <div class="cal-num"><b>${d}</b>${tot?`<span class="cal-tot">${money(tot)}</span>`:''}</div>
+      ${vis.map(e=>`<div class="cal-ev" style="--c:${FECHA_COL[e.tipo]||'var(--muted)'}" title="${e.nom}${e.monto?' · '+moneyFecha(e.monto):''}">${e.nom}</div>`).join('')}
+      ${es.length>3?`<div class="cal-mas">+${es.length-3} más</div>`:''}
+      ${es.length?`<div class="cal-dots">${es.map(e=>`<i style="--c:${FECHA_COL[e.tipo]||'var(--muted)'}"></i>`).join('')}</div>`:''}
+    </div>`;
+  }
+  grid.innerHTML=h;
+  // detalle del día elegido
+  const det=$('#cal-detalle');
+  const tipos=[...new Set(todos.map(e=>e.tipo))];
+  const leyenda=tipos.length?`<div class="cal-leyenda">${tipos.map(t=>`<span><i style="--c:${FECHA_COL[t]||'var(--muted)'}"></i>${t}</span>`).join('')}</div>`:'';
+  if(calSel&&calSel.slice(0,7)===calMes){
+    const d=+calSel.slice(8);const es=ev[d]||[];
+    const dt=new Date(calSel+'T00:00:00');
+    let titulo=dt.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'});
+    titulo=titulo.charAt(0).toUpperCase()+titulo.slice(1);
+    det.innerHTML=`<div style="border-top:1px solid var(--line);padding-top:10px;"><div style="font-weight:600;font-size:13px;margin-bottom:4px;">${titulo}</div>`+
+      (es.length?es.map(e=>`<div class="entry"><div class="info"><div class="t">${e.nom}</div><div class="c" style="color:${FECHA_COL[e.tipo]||'var(--muted)'}">${e.tipo}${e.tarjeta?' · '+e.tarjeta:''}${e.rec?' · cada mes':''}</div></div><span class="amt" style="color:${e.tipo==='ingreso'?'var(--pine)':'var(--ink)'}">${e.monto?(e.tipo==='ingreso'?'+':'')+moneyFecha(e.monto):'—'}</span>${e.rec?`<button class="del" onclick="editFecha(${e.id})" title="Editar">✎</button>`:`<button class="del" onclick="editUnico(${e.uid})" title="Editar">✎</button>`}</div>`).join(''):'<div class="empty" style="padding:6px 0;">Nada programado este día.</div>')+
+      leyenda+'</div>';
+  } else det.innerHTML=leyenda;
+}
+function calElegir(iso){calSel=calSel===iso?null:iso;renderCalendario();}
 function renderFechas(){
   renderRevisar();
+  renderCalendario();
   const hoy=new Date().getDate();
   const orden=[...S.fechas].sort((a,b)=>{const da=a.dia<hoy?a.dia+31:a.dia;const db=b.dia<hoy?b.dia+31:b.dia;return da-db;});
   const col={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)'};
