@@ -697,7 +697,7 @@ button.ph-r{font-family:var(--fm);}
 
   <section class="panel" id="fechas">
     <div class="ph">
-      <div><div class="ph-t">Fechas</div><p class="ph-s">Tus pagos y cobros recurrentes en un solo lugar. Si hoy toca alguno, te lo avisa arriba.</p></div>
+      <div><div class="ph-t">Fechas</div><p class="ph-s">Tus pagos y cobros recurrentes en un solo lugar. Si hoy toca alguno, te lo avisa arriba. Las membresías con monto se registran solas en Gastos el día que tocan; para cancelar una, ponle un “hasta” en meses o quítala.</p></div>
     </div>
     <div id="fecha-hoy-banner"></div>
     <div class="card cal-card">
@@ -1380,7 +1380,7 @@ function renderGastos(){
     const filas=its.length?its.slice(0,verTodo?its.length:8).map(m=>{
       const e=efectoCaja(m);
       const sg=tp==='ajuste'?(e>=0?'+':'−'):info.sign;
-      const extra=(m.tarjeta?` · <span style="color:var(--danger);">con ${m.tarjeta} (crédito)</span>`:'')+(esEsperado(m)?' · <span style="color:var(--goldd);">esperado, aún no cuenta</span>':'')+(tp==='disposicion'?' · sube la deuda':'');
+      const extra=(m.auto?' · automático':'')+(m.tarjeta?` · <span style="color:var(--danger);">con ${m.tarjeta} (crédito)</span>`:'')+(esEsperado(m)?' · <span style="color:var(--goldd);">esperado, aún no cuenta</span>':'')+(tp==='disposicion'?' · sube la deuda':'');
       const editable=movEditable(m);
       return `<div class="entry"${esEsperado(m)?' style="opacity:.6;"':''}><div class="info"><div class="t">${m.desc||m.cat}</div><div class="c">${m.cat} · ${m.date.slice(8)}/${m.date.slice(5,7)}${m.motivo?' · '+m.motivo:''}${extra}</div></div><span class="amt" style="color:${e>0?'var(--pine)':'var(--ink)'}">${sg}${money(m.amt)}</span>${editable?`<button class="del" onclick="editMov(${m.id})" title="Editar o reclasificar">✎</button>`:''}<button class="del" onclick="delMov(${m.id})">×</button></div>`;
     }).join('')+(its.length>8?`<div style="text-align:center;padding:8px 0 4px;"><button type="button" onclick="toggleVerTodo('${tp}')" style="font-family:var(--fm);font-size:11px;color:var(--violet);background:none;border:1px dashed var(--line);border-radius:8px;padding:6px 14px;cursor:pointer;">${verTodo?'Ver menos':'Ver los '+(its.length-8)+' restantes'}</button></div>`:''):'<div class="empty" style="padding:8px 0;">Sin movimientos de este tipo.</div>';
@@ -2817,7 +2817,65 @@ async function importAplicar(){
   else alert('Listo. Los cambios ya se guardaron en tu cuenta. El respaldo de antes quedó en tus Descargas.');
 }
 
+// ── cargos automáticos: las membresías de Fechas se registran solas el día que tocan ──
+// Solo cuentan los días desde que la app vio esa fecha por primera vez (no rellena el pasado).
+// Si la membresía ya no está vigente, está pausada en Presupuesto o ya la registraste tú ese mes, no se carga.
+// Cada cargo queda marcado como hecho: si lo borras, no vuelve a aparecer.
+function aplicarCargosAutomaticos(){
+  const nuevos=[];
+  if(!S.fechas||!S.fechas.length)return nuevos;
+  if(!S.autoHechos)S.autoHechos=[];
+  const hechos=new Set(S.autoHechos),hoy=today(),mesActual=hoy.slice(0,7);
+  const norm=t=>String(t||'').toLowerCase().trim();
+  const palabras=t=>norm(t).split(/[^a-z0-9áéíóúñ]+/).filter(Boolean);
+  const membresias=(S.budgetItems||[]).filter(g=>g.area==='Membresías').flatMap(g=>g.items);
+  let cambio=false;
+  S.fechas.filter(f=>f.tipo==='membresía'&&f.monto>0).forEach(f=>{
+    if(!f.vistaDesde){f.vistaDesde=hoy;cambio=true;}
+    const pf=palabras(f.nom);
+    const item=membresias.find(it=>norm(it.n)===norm(f.nom))||membresias.find(it=>{const pi=palabras(it.n);return pi.length&&pf.length&&(pf.includes(pi[0])||pi.includes(pf[0]));});
+    let mes=f.vistaDesde.slice(0,7);
+    while(mes<=mesActual){
+      const clave=f.id+'|'+mes;
+      const [y,m]=mes.split('-').map(Number),ultimo=new Date(y,m,0).getDate();
+      const fecha=mes+'-'+String(Math.min(f.dia,ultimo)).padStart(2,'0');
+      if(!hechos.has(clave)&&fecha<=hoy){
+        hechos.add(clave);S.autoHechos.push(clave);cambio=true;
+        if(fecha>=f.vistaDesde&&vigente(f,mes)&&!(item&&!itemActivo(item,mes))){
+          const cat=item?item.n:'Membresía';
+          const yaEsta=S.movs.some(mv=>!mv.auto&&mesKey(mv.date)===mes&&mv.tipo==='fijo'&&((item&&mv.cat===cat&&Math.abs(mv.amt-f.monto)<=f.monto*0.15)||norm(mv.desc).includes(norm(f.nom))));
+          if(!yaEsta){
+            const deuda=f.tarjeta?resolverDeuda(f.tarjeta,S.debts):null;
+            const mov={id:Date.now()+nuevos.length,date:fecha,tipo:'fijo',cat,desc:f.nom,amt:r2(f.monto),auto:true,fechaId:f.id};
+            if(deuda){mov.tarjeta=deuda.name;moverDeuda(deuda.name,mov.amt);}
+            S.movs.push(mov);nuevos.push(mov);
+          }
+        }
+      }
+      mes=mesSiguiente(mes);
+    }
+  });
+  if(cambio)save();
+  return nuevos;
+}
+function avisoAuto(movs){
+  if(!movs.length)return;
+  let b=document.getElementById('auto-aviso');
+  if(!b){
+    b=document.createElement('div');b.id='auto-aviso';
+    b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:900;max-width:min(92vw,520px);background:#2e2a52;color:#fff;border-radius:12px;padding:12px 40px 12px 16px;font-size:13px;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.35);';
+    document.body.appendChild(b);
+  }
+  b.innerHTML='<button onclick="this.parentNode.remove()" title="Cerrar" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">×</button><b>Se registraron solos '+movs.length+' cargo'+(movs.length>1?'s':'')+' de tus membresías:</b><br>'+movs.map(m=>m.date.slice(8)+'/'+m.date.slice(5,7)+' · '+m.desc+' · '+money(m.amt)+(m.tarjeta?' ('+m.tarjeta+')':'')).join('<br>')+'<br><span style="opacity:.8;">Si alguno no va, bórralo en Gastos y no vuelve.</span>';
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!currentUid||!cloudReady)return;
+  const a=aplicarCargosAutomaticos();
+  if(a.length){renderGastos();renderBudget();renderDeudas();avisoAuto(a);}
+});
+
 function initApp(){
+  const autoNuevos=aplicarCargosAutomaticos();
   const mesTxt=mesLabel(today().slice(0,7));
   const eb=document.querySelector('.sidebar .eyebrow');
   if(eb)eb.textContent=mesTxt.charAt(0).toUpperCase()+mesTxt.slice(1);
@@ -2829,6 +2887,7 @@ function initApp(){
   renderGastos();renderBudget();renderDeudas();renderMSI();renderAhorro();renderFechas();
   setTimeout(renderDonut,100);
   if(S.nuevo&&!tourOn)setTimeout(tourStart,700);
+  avisoAuto(autoNuevos);
 }
 // refuerzo para móvil: redibuja el pie de gastos cuando la página termina de cargar y dimensiona bien
 window.addEventListener('load',()=>{if(currentUid)setTimeout(renderGastos,200);});
