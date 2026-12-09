@@ -90,6 +90,18 @@ h1 em{font-style:normal;font-weight:700;color:var(--gold);}
 #imp-modal{position:fixed;inset:0;background:rgba(55,47,82,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;}
 #imp-modal.hidden{display:none;}
 #imp-modal .mm-box{max-width:560px;}
+#dif-modal{position:fixed;inset:0;background:rgba(55,47,82,.55);z-index:900;display:flex;align-items:center;justify-content:center;padding:20px;}
+#dif-modal.hidden{display:none;}
+#dif-modal .mm-box{max-width:620px;}
+#dif-body{font-size:13px;line-height:1.55;}
+#dif-body h4{font-size:12px;font-family:var(--fm);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:16px 0 6px;}
+#dif-body pre{font-family:var(--fm);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;margin:6px 0 0;}
+#dif-body .pista{background:var(--s2);border-left:3px solid var(--goldd);border-radius:8px;padding:8px 10px;margin-top:6px;}
+.dif-row{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--line);}
+.dif-row .t{flex:1;min-width:0;}
+.dif-row .m{font-family:var(--fm);font-size:12px;white-space:nowrap;}
+#dif-body input[type=checkbox]{width:18px;height:18px;padding:0;margin:2px 0 0;flex:none;accent-color:var(--pine);}
+#dif-body input[type=date]{width:auto;margin:0;padding:6px 10px;}
 #imp-body{font-size:13px;line-height:1.5;}
 #imp-body h4{font-size:12px;font-family:var(--fm);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 6px;}
 #imp-body ul{margin:0;padding-left:18px;}
@@ -449,6 +461,16 @@ button.ph-r{font-family:var(--fm);}
       <span style="flex:1"></span>
       <button type="button" class="tc-prev" id="tc-prev" onclick="tourPrev()">Atrás</button>
       <button type="button" class="tc-next" id="tc-next" onclick="tourNext()">Siguiente</button>
+    </div>
+  </div>
+</div>
+<div id="dif-modal" class="hidden">
+  <div class="mm-box">
+    <h3><i class="bi bi-search"></i> ¿De dónde sale la diferencia?</h3>
+    <div id="dif-body"></div>
+    <div style="display:flex;gap:8px;margin-top:16px;">
+      <button class="btn btn-ink" style="flex:1;" id="dif-ajuste" onclick="difCrearAjuste()">Crear ajuste de saldo</button>
+      <button class="btn" style="flex:1;background:var(--s2);color:var(--ink);" onclick="difCerrar()">Cerrar</button>
     </div>
   </div>
 </div>
@@ -1331,7 +1353,7 @@ function renderGastos(){
         :dif>0?`<b style="color:var(--danger);">Tienes ${moneyC(dif)} más de lo que explican tus registros</b> (falta registrar un ingreso o el saldo con el que arrancó el mes).`
         :`<b style="color:var(--danger);">Faltan ${moneyC(-dif)}</b>: son gastos que no has registrado.`;
       fr.style.display='block';
-      fr.innerHTML=`<div><b>Débito real</b> al ${d8}: <b>${moneyC(ck.monto)}</b> · La app calcula: <b>${moneyC(calc)}</b></div><div>${veredicto}</div>`;
+      fr.innerHTML=`<div><b>Débito real</b> al ${d8}: <b>${moneyC(ck.monto)}</b> · La app calcula: <b>${moneyC(calc)}</b></div><div>${veredicto}</div>${Math.abs(dif)<0.01?'':'<div style="margin-top:6px;"><button type="button" onclick="abrirDif()" style="background:var(--violet);color:#fff;border:none;border-radius:9px;padding:7px 12px;font-family:var(--fb);font-size:12px;font-weight:600;cursor:pointer;"><i class="bi bi-search"></i> ¿De dónde sale la diferencia?</button></div>'}`;
     }else fr.style.display='none';
   }
 
@@ -1654,6 +1676,59 @@ function ajustarSaldoReal(){
   if(!confirm(txt+'\n\nAceptar: crea un "Ajuste de saldo" y el balance cuadra.\nCancelar: lo dejas así; el balance sigue mostrando la diferencia para que la revises y registres lo que falta.'))return;
   S.movs.push({id:Date.now(),date:fecha,tipo:'ajuste',cat:'Ajuste de saldo',desc:dif<0?'Ajuste: gastos no registrados':'Ajuste: entradas no registradas',amt:Math.abs(dif),signo:dif<0?-1:1});
   save();renderGastos();
+}
+// ── buscar la diferencia entre tu débito real y lo que calcula la app ──
+function difDesdeDefault(fecha){
+  const [y,m]=fecha.slice(0,7).split('-').map(Number);const d=new Date(y,m-2,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';
+}
+function difDatos(){
+  const ck=S.debitoReal;if(!ck)return null;
+  const calc=balanceAl(ck.fecha),dif=r2(ck.monto-calc);
+  const desde=S.difDesde||difDesdeDefault(ck.fecha);
+  const ms=S.movs.filter(m=>m.date>=desde&&m.date<=ck.fecha&&efectoCaja(m)!==0).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  return {ck,calc,dif,desde,ms};
+}
+function abrirDif(){if(!S.debitoReal)return;renderDif();$('#dif-modal').classList.remove('hidden');}
+function difCerrar(){$('#dif-modal').classList.add('hidden');renderGastos();}
+function renderDif(){
+  const D=difDatos();if(!D)return;
+  const {ck,calc,dif,desde,ms}=D;
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ver=S.verificados||{};
+  const f8=f=>f.slice(8)+'/'+f.slice(5,7);
+  const sg=n=>(n>=0?'+':'−')+moneyC(Math.abs(n));
+  const motivos=dif>0
+    ?'<li>Un <b>ingreso que no registraste</b> (te devolvieron dinero, te depositó alguien).</li><li>Un gasto o pago que anotaste con <b>más monto del real</b>, o que anotaste como pagado con débito y en realidad fue con tarjeta de crédito o lo pagó otra persona.</li><li>Un pago a tarjeta que anotaste y <b>no salió</b> de tu débito.</li>'
+    :'<li>Un <b>gasto que no registraste</b>.</li><li>Un ingreso que anotaste y <b>no llegó</b> (o llegó por menos).</li><li>Dinero que moviste a otro lado (ahorro, Cajita) sin registrarlo en Ahorro.</li>';
+  const pistas=ms.filter(m=>Math.abs(Math.abs(efectoCaja(m))-Math.abs(dif))<=1.5);
+  const hechos=ms.filter(m=>ver[m.id]).length;
+  let h=`<p style="margin:0 0 8px;">La app solo sabe lo que tú le anotaste. Su cálculo es <b>saldo anterior + lo que entró − lo que salió − ahorro</b>. Si tu banco dice otra cosa, hay algo que se movió y no quedó anotado igual.</p>
+    <pre>Lo que tienes de verdad (${f8(ck.fecha)})  ${moneyC(ck.monto).padStart(12)}\nLo que calcula la app              ${moneyC(calc).padStart(12)}\nDiferencia                         ${sg(dif).padStart(12)}</pre>
+    <h4>Qué puede ser (${dif>0?'tienes de más':'tienes de menos'})</h4><ul style="margin:0;padding-left:18px;">${motivos}</ul>`;
+  if(pistas.length)h+=`<h4>Pista: montos casi iguales a la diferencia</h4>`+pistas.map(m=>`<div class="pista"><b>${f8(m.date)} · ${esc(m.desc||m.cat)}</b> · ${sg(efectoCaja(m))}<br><span style="color:var(--muted);">Revisa en tu banco si este movimiento realmente ${efectoCaja(m)<0?'salió de tu débito':'entró a tu débito'} por ese monto.</span></div>`).join('');
+  h+=`<h4>Revisa tus movimientos contra tu banco</h4>
+    <p style="margin:0 0 8px;">Pon la <b>última fecha en que tu balance sí cuadró</b> con tu banco: la diferencia nació después. Marca cada movimiento que ya viste en tu app del banco con el mismo monto; los que te queden sin marcar son los sospechosos.</p>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">Revisar desde <input type="date" id="dif-desde" value="${desde}" onchange="difCambiarDesde(this.value)"> <span id="dif-prog" style="margin-left:auto;font-family:var(--fm);font-size:11px;color:var(--muted);">${hechos} de ${ms.length} revisados</span></div>`;
+  h+=ms.length?ms.map(m=>{const e=efectoCaja(m);return `<label class="dif-row"><input type="checkbox" ${ver[m.id]?'checked':''} onchange="difMarcar(${m.id},this.checked)"><span class="t"><b>${f8(m.date)}</b> · ${esc(m.desc||m.cat)}<br><span style="color:var(--muted);font-size:11px;">${esc(m.tipo)}${m.cat&&m.desc?' → '+esc(m.cat):''}${m.auto?' · automático':''}</span></span><span class="m" style="color:${e<0?'var(--danger)':'var(--pine)'};">${sg(e)}</span></label>`;}).join(''):'<div class="empty">No hay movimientos en ese rango.</div>';
+  $('#dif-body').innerHTML=h;
+  $('#dif-ajuste').textContent=Math.abs(dif)<0.01?'Ya cuadra':'Crear ajuste de saldo por '+sg(dif);
+  $('#dif-ajuste').disabled=Math.abs(dif)<0.01;
+}
+function difCambiarDesde(v){if(!v)return;S.difDesde=v;save();renderDif();}
+function difMarcar(id,on){
+  if(!S.verificados)S.verificados={};
+  if(on)S.verificados[id]=true;else delete S.verificados[id];
+  save();
+  const D=difDatos();if(!D)return;
+  const el=$('#dif-prog');if(el)el.textContent=D.ms.filter(m=>S.verificados[m.id]).length+' de '+D.ms.length+' revisados';
+}
+function difCrearAjuste(){
+  const D=difDatos();if(!D||Math.abs(D.dif)<0.01)return;
+  const {ck,dif}=D;
+  if(!confirm((dif<0?'Faltan ':'Sobran ')+moneyC(Math.abs(dif))+'.\n\nSe creará un "Ajuste de saldo" para que el balance cuadre con tu banco. Si luego encuentras qué movimiento era, bórralo o corrígelo y vuelve a ajustar.\n\n¿Continuar?'))return;
+  S.movs.push({id:Date.now(),date:ck.fecha,tipo:'ajuste',cat:'Ajuste de saldo',desc:dif<0?'Ajuste: gastos no registrados':'Ajuste: entradas no registradas',amt:Math.abs(dif),signo:dif<0?-1:1});
+  save();difCerrar();
 }
 function ultimoDiaMes(mes){const [y,m]=mes.split('-').map(Number);const d=new Date(y,m,0);return mes+'-'+String(d.getDate()).padStart(2,'0');}
 const moneyC=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
