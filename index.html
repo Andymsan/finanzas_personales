@@ -553,7 +553,15 @@ button.ph-r{font-family:var(--fm);}
           <select id="g-cat"></select>
         </div>
         <div class="reg-row" id="g-pago-wrap">
-          <select id="g-pago" title="¿Con qué pagaste?" style="width:100%;"></select>
+          <select id="g-pago" title="¿Con qué pagaste?" style="width:100%;" onchange="onPagoChange()"></select>
+        </div>
+        <div class="reg-row" id="g-meses-wrap" style="display:none;">
+          <select id="g-meses" title="¿A cuántos meses?" style="width:100%;">
+            <option value="">¿A cuántos meses sin intereses? (se agrega a la pestaña MSI)</option>
+            <option value="3">3 meses</option><option value="6">6 meses</option><option value="9">9 meses</option>
+            <option value="10">10 meses</option><option value="12">12 meses</option><option value="15">15 meses</option>
+            <option value="18">18 meses</option><option value="24">24 meses</option>
+          </select>
         </div>
         <div class="reg-row">
           <input id="g-desc" placeholder="Detalle (opcional)">
@@ -1208,6 +1216,18 @@ function onTipoChange(){
     $('#g-pago').innerHTML='<option value="">Pagué con débito / efectivo</option>'+S.debts.map(d=>`<option value="${d.name}">Compra con tarjeta de crédito: ${d.name}</option>`).join('');
     if(esGasto&&prev&&S.debts.some(d=>d.name===prev))$('#g-pago').value=prev;
   }
+  onPagoChange();
+}
+// compra con una tarjeta MSI: aparece la pregunta de a cuántos meses
+function esPagoMsi(){
+  const tipo=$('#g-tipo').value,pago=$('#g-pago')?$('#g-pago').value:'';
+  return (tipo==='hormiga'||tipo==='fijo'||tipo==='ocio')&&!!pago&&/msi/i.test(pago);
+}
+function onPagoChange(){
+  const w=$('#g-meses-wrap');if(!w)return;
+  const ver=esPagoMsi();
+  w.style.display=ver?'flex':'none';
+  if(!ver)$('#g-meses').value='';
 }
 
 function mesKey(dateStr){return dateStr.slice(0,7);} // 'YYYY-MM'
@@ -1609,14 +1629,12 @@ function addMov(){
   const pago=$('#g-pago')?$('#g-pago').value:'';
   // tarjeta MSI: pregunta a cuántos meses para agregarla también a la pestaña MSI
   let meses=0;
-  if(pago&&/msi/i.test(pago)&&(tipo==='hormiga'||tipo==='fijo'||tipo==='ocio')){
-    const r=prompt('Compra a meses con '+pago+'.\n¿A cuántos meses? (ej. 3, 6, 12, 18)\n\nSe agregará también a la pestaña MSI.','6');
-    if(r===null)return;
-    meses=parseInt(r,10);
-    if(isNaN(meses)||meses<2){alert('Escribe un número de meses válido, por ejemplo 6.');return;}
+  if(esPagoMsi()){
+    meses=parseInt($('#g-meses').value,10);
+    if(isNaN(meses)||meses<2){alert('Elige a cuántos meses fue la compra con '+pago+' para agregarla también a la pestaña MSI.');$('#g-meses').focus();return;}
   }
   registerMov(tipo,cat,$('#g-desc').value.trim(),amt,fecha,$('#g-motivo').value,pago,meses);
-  $('#g-amt').value='';$('#g-desc').value='';$('#g-fecha').value=today();$('#g-motivo').value='';
+  $('#g-amt').value='';$('#g-desc').value='';$('#g-fecha').value=today();$('#g-motivo').value='';$('#g-meses').value='';
 }
 // ajuste de saldo: escribes cuánto tienes de verdad en tu débito y la app crea el movimiento de diferencia
 function ajustarSaldoReal(){
