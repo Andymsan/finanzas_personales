@@ -610,6 +610,7 @@ button.ph-r{font-family:var(--fm);}
         <div class="hstat" style="min-width:96px;"><div class="n" style="font-family:var(--fm);font-size:19px;color:var(--goldd);" id="flow-sav">$0</div><div class="l" style="color:var(--muted);">Ahorrado</div></div>
         <div class="hstat" style="min-width:96px;"><div class="n" style="font-family:var(--fm);font-size:19px;" id="flow-net">$0</div><div class="l" style="color:var(--muted);white-space:nowrap;">Balance <button onclick="ajustarSaldoReal()" title="Ajuste de saldo: escribe cuánto tienes realmente en tu débito y la app crea la diferencia" style="background:none;border:none;cursor:pointer;color:var(--pine);font-size:11px;padding:0 2px;"><i class="bi bi-sliders"></i> ajustar</button></div></div>
       </div>
+      <div id="flow-real" style="display:none;margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:var(--s2);font-size:12.5px;line-height:1.5;"></div>
       <div id="flow-bar-wrap" style="display:none;">
         <div style="font-family:var(--fm);font-size:9px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;">Reparto de lo que salió</div>
         <div style="height:26px;border-radius:8px;overflow:hidden;display:flex;background:var(--s3);" id="flow-bar"></div>
@@ -1301,6 +1302,18 @@ function renderGastos(){
   const net=anterior+inMonth-outMonth-ahorroMes;
   $('#flow-net').textContent=money(net);
   $('#flow-net').style.color=net>=0?'var(--pine)':'var(--danger)';
+  // lo que tienes de verdad en el débito contra lo que explican tus registros
+  const fr=$('#flow-real'),ck=S.debitoReal;
+  if(fr){
+    if(ck&&ck.fecha&&mesKey(ck.fecha)===mesActivo){
+      const calc=balanceAl(ck.fecha),dif=r2(ck.monto-calc),d8=ck.fecha.slice(8)+'/'+ck.fecha.slice(5,7);
+      const veredicto=Math.abs(dif)<0.01?'<b style="color:var(--pine);">✓ Cuadra: todo está registrado.</b>'
+        :dif>0?`<b style="color:var(--danger);">Tienes ${moneyC(dif)} más de lo que explican tus registros</b> (falta registrar un ingreso o el saldo con el que arrancó el mes).`
+        :`<b style="color:var(--danger);">Faltan ${moneyC(-dif)}</b>: son gastos que no has registrado.`;
+      fr.style.display='block';
+      fr.innerHTML=`<div><b>Débito real</b> al ${d8}: <b>${moneyC(ck.monto)}</b> · La app calcula: <b>${moneyC(calc)}</b></div><div>${veredicto}</div>`;
+    }else fr.style.display='none';
+  }
 
   // barra visual: reparto de lo que salió (fijo, hormiga, deuda) + ahorro del mes
   // solo lo que salió de tu efectivo (las compras con tarjeta de crédito no cuentan aquí)
@@ -1553,13 +1566,25 @@ function renderSobrante(inMonth,outMonth,anterior){
 function findDebtByCat(cat){
   return S.debts.find(x=>x.name===cat);
 }
-function registerMov(tipo,cat,desc,amt,fecha,motivo,tarjeta){
+// banco con el que se agrupa la compra en la pestaña MSI (primera palabra de la tarjeta: "BBVA MSI" → BBVA)
+function bancoMsi(tarjeta){
+  const w=String(tarjeta).trim().split(/\s+/)[0];
+  const ex=S.msi.find(m=>String(m.banco).toLowerCase()===w.toLowerCase());
+  return ex?ex.banco:w;
+}
+function registerMov(tipo,cat,desc,amt,fecha,motivo,tarjeta,meses){
   if(!amt||amt<=0)return;
   amt=r2(amt);
   const mov={id:Date.now(),date:fecha||today(),tipo,cat,desc,amt};
   if(motivo&&tipo==='hormiga')mov.motivo=motivo;
   // compra con tarjeta de crédito: queda registrada en su categoría, pero sube la deuda en vez de salir del débito
   if(tarjeta&&(tipo==='hormiga'||tipo==='fijo'||tipo==='ocio')&&findDebtByCat(tarjeta))mov.tarjeta=tarjeta;
+  // compra a meses: también queda en la pestaña MSI, ligada a este movimiento
+  if(mov.tarjeta&&meses>=2){
+    const nid=Math.max(0,...S.msi.map(x=>x.id||0))+1;
+    S.msi.push({id:nid,banco:bancoMsi(mov.tarjeta),nombre:desc||cat,monto:r2(amt/meses),pagadas:0,totales:meses});
+    mov.msiId=nid;
+  }
   S.movs.push(mov);
   // pago a tarjeta/deuda: resta del efectivo y baja el saldo en un solo paso
   if(tipo==='deuda')moverDeuda(cat,-amt);
@@ -1567,6 +1592,7 @@ function registerMov(tipo,cat,desc,amt,fecha,motivo,tarjeta){
   if(tipo==='disposicion')moverDeuda(cat,amt);
   if(mov.tarjeta)moverDeuda(mov.tarjeta,amt);
   if(tipo==='deuda'||tipo==='disposicion'||mov.tarjeta)renderDeudas();
+  if(mov.msiId)renderMSI();
   if((tipo==='fijo'||tipo==='ocio'||tipo==='hormiga')&&typeof renderBudget==='function')renderBudget();
   save();renderGastos();
 }
@@ -1581,7 +1607,15 @@ function addMov(){
     if(!confirm('La fecha es futura ('+fecha.slice(8)+'/'+fecha.slice(5,7)+').\nSe guardará como "esperado": no sumará a tu balance hasta que llegue ese día.\n\n¿Registrarlo así?'))return;
   }
   const pago=$('#g-pago')?$('#g-pago').value:'';
-  registerMov(tipo,cat,$('#g-desc').value.trim(),amt,fecha,$('#g-motivo').value,pago);
+  // tarjeta MSI: pregunta a cuántos meses para agregarla también a la pestaña MSI
+  let meses=0;
+  if(pago&&/msi/i.test(pago)&&(tipo==='hormiga'||tipo==='fijo'||tipo==='ocio')){
+    const r=prompt('Compra a meses con '+pago+'.\n¿A cuántos meses? (ej. 3, 6, 12, 18)\n\nSe agregará también a la pestaña MSI.','6');
+    if(r===null)return;
+    meses=parseInt(r,10);
+    if(isNaN(meses)||meses<2){alert('Escribe un número de meses válido, por ejemplo 6.');return;}
+  }
+  registerMov(tipo,cat,$('#g-desc').value.trim(),amt,fecha,$('#g-motivo').value,pago,meses);
   $('#g-amt').value='';$('#g-desc').value='';$('#g-fecha').value=today();$('#g-motivo').value='';
 }
 // ajuste de saldo: escribes cuánto tienes de verdad en tu débito y la app crea el movimiento de diferencia
@@ -1594,10 +1628,12 @@ function ajustarSaldoReal(){
   if(raw===null||raw.trim()==='')return;
   const real=parseMoney(raw);
   if(isNaN(real)){alert('No reconozco ese monto. Escribe solo números, por ejemplo 5000.');return;}
+  // se guarda lo que tienes de verdad; el balance se queda como está para que veas la diferencia
+  S.debitoReal={fecha,monto:real};save();renderGastos();
   const dif=r2(real-actual);
   if(Math.abs(dif)<0.01){alert('Tu balance ya cuadra. No hace falta ajuste.');return;}
   const txt=dif<0?'Faltan '+moneyC(-dif)+' (gastos que no registraste).':'Sobran '+moneyC(dif)+' (entradas que no registraste).';
-  if(!confirm(txt+'\n\nSe creará un movimiento de "Ajuste de saldo" por esa diferencia. ¿Continuar?'))return;
+  if(!confirm(txt+'\n\nAceptar: crea un "Ajuste de saldo" y el balance cuadra.\nCancelar: lo dejas así; el balance sigue mostrando la diferencia para que la revises y registres lo que falta.'))return;
   S.movs.push({id:Date.now(),date:fecha,tipo:'ajuste',cat:'Ajuste de saldo',desc:dif<0?'Ajuste: gastos no registrados':'Ajuste: entradas no registradas',amt:Math.abs(dif),signo:dif<0?-1:1});
   save();renderGastos();
 }
@@ -1684,10 +1720,11 @@ function delMov(id){
   // deshace el efecto en la deuda/tarjeta
   const tarj=m.tipo==='deuda'||m.tipo==='disposicion'?m.cat:m.tarjeta;
   if(tarj&&findDebtByCat(tarj)){
-    const msg=m.tipo==='deuda'?'Esto también devolverá '+money(m.amt)+' al saldo de '+tarj+'. ¿Continuar?':'Esto también bajará '+money(m.amt)+' del saldo de '+tarj+'. ¿Continuar?';
+    const msg=m.tipo==='deuda'?'Esto también devolverá '+money(m.amt)+' al saldo de '+tarj+'. ¿Continuar?':'Esto también bajará '+money(m.amt)+' del saldo de '+tarj+(m.msiId?' y lo quitará de la pestaña MSI':'')+'. ¿Continuar?';
     if(!confirm(msg))return;
     moverDeuda(tarj,m.tipo==='deuda'?m.amt:-m.amt);renderDeudas();
   }
+  if(m.msiId){S.msi=S.msi.filter(x=>x.id!==m.msiId);renderMSI();}
   S.movs=S.movs.filter(x=>x.id!==id);
   if(m&&(m.tipo==='fijo'||m.tipo==='ocio'||m.tipo==='hormiga')&&typeof renderBudget==='function')renderBudget();
   save();renderGastos();
