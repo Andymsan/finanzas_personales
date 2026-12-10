@@ -112,12 +112,19 @@ h1 em{font-style:normal;font-weight:700;color:var(--gold);}
 .inv-q{margin-bottom:12px;}
 .inv-q .q{font-size:13px;font-weight:500;margin-bottom:6px;}
 .inv-opts{display:flex;flex-wrap:wrap;gap:6px;}
-.inv-opt{font-family:var(--fb);font-size:12px;padding:7px 12px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;}
-.inv-opt.on{border-color:var(--violet);background:var(--violet);color:#fff;}
+#invertir .grid{grid-template-columns:minmax(0,1fr)!important;}
+.inv-opt{font-family:var(--fb);font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ml);cursor:pointer;transition:.15s;}
+.inv-opt:hover{border-color:var(--violet);}
+.inv-opt.on{border-color:transparent;background:var(--violet);color:#fff;}
+#invertir input[type=text]{font-family:var(--fb);font-size:15px;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);outline:none;}
+#invertir input[type=text]:focus{border-color:var(--violet);}
+#invertir .ph-r{font-family:var(--fb);font-weight:600;color:var(--violet);}
 .inv-perf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px;}
-.inv-perf button{font-family:var(--fb);border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px 6px;cursor:pointer;font-size:12.5px;font-weight:600;}
+.inv-perf button{font-family:var(--fb);border:1.5px solid var(--line);background:var(--bg);color:var(--ml);border-radius:10px;padding:11px 6px;cursor:pointer;font-size:13px;font-weight:600;transition:.15s;}
+.inv-perf button:hover{border-color:var(--violet);}
 .inv-perf button small{display:block;font-weight:400;font-size:10.5px;color:var(--muted);margin-top:2px;}
-.inv-perf button.on{border-color:var(--violet);box-shadow:0 0 0 1.5px var(--violet) inset;}
+.inv-perf button.on{border-color:transparent;background:var(--violet);color:#fff;}
+.inv-perf button.on small{color:rgba(255,255,255,.8);}
 .inv-alloc{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:6px 0 4px;}
 .inv-opc{border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:10px;background:var(--card);}
 .inv-opc.match{border-color:var(--pine);box-shadow:0 0 0 1px var(--pine) inset;}
@@ -249,7 +256,6 @@ body::before{opacity:.5;}
 .tbl-wrap{overflow-x:auto;}
 #g-grupos .entry{padding:8px 0;}
 .bgrid .btbl{margin-bottom:14px;break-inside:avoid;}
-@media(min-width:1280px){.bgrid{column-count:2;column-gap:36px;}}
 .grid>.card,.grid>.tip{margin-bottom:0;}
 .stack{display:flex;flex-direction:column;gap:14px;min-width:0;}
 .stack>.card,.stack>.tip{margin:0;}
@@ -260,9 +266,14 @@ body::before{opacity:.5;}
 #fecha-hoy-banner:empty,#inv-banner:empty{display:none;}
 .g-top{display:grid;gap:14px;grid-template-columns:1fr;margin-bottom:14px;align-items:stretch;}
 .g-top>.card{margin-bottom:0;}
-@media(min-width:720px){.g-top{grid-template-columns:1fr 1fr;}.g-top>.reg{grid-column:1/-1;}}
-@media(min-width:1100px){.g2{grid-template-columns:repeat(2,minmax(0,1fr));}.g75{grid-template-columns:minmax(0,7fr) minmax(0,5fr);}}
-@media(min-width:1600px){.g-top{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr) minmax(0,1fr);}.g-top>.reg{grid-column:auto;}}
+.g-lim{display:grid;gap:14px;grid-template-columns:1fr;margin-bottom:14px;align-items:stretch;}
+.g-lim>.card{margin-bottom:0;}
+@media(min-width:720px){.g-lim{grid-template-columns:1fr 1fr;}}
+.cat-wrap{display:grid;grid-template-columns:1fr;gap:18px;align-items:center;}
+.cat-pie{position:relative;height:260px;max-width:300px;width:100%;margin:0 auto;}
+@media(min-width:720px){.cat-wrap{grid-template-columns:280px minmax(0,1fr);gap:28px;}}
+/* todo en una sola columna, como un documento: sin huecos ni tarjetas de alturas distintas lado a lado */
+#presupuesto .g75>.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:stretch;}
 /* registrar: la tarjeta protagonista */
 .reg{border:1px solid rgba(92,84,128,.28);box-shadow:0 2px 6px rgba(43,42,69,.08),0 14px 34px rgba(92,84,128,.14);background:linear-gradient(180deg,#fff 0%,#faf8ff 100%);padding:20px 22px;}
 .reg h2{font-size:15px;}
@@ -580,84 +591,55 @@ button.ph-r{font-family:var(--fm);}
       <label class="mes-pick"><span>Mes</span><select id="mes-sel" onchange="renderGastos()"></select></label>
     </div>
 
-    <!-- arriba: registrar (protagonista) + medidores de hormiga y ocio -->
-    <div class="g-top">
-      <div class="card reg">
-        <h2><i class="bi bi-plus-circle"></i> Registrar movimiento</h2>
-        <div class="tipo-seg" id="tipo-seg">
-          <button type="button" data-v="hormiga" class="on" onclick="setTipo('hormiga')"><i class="bi bi-cup-hot"></i> Hormiga</button>
-          <button type="button" data-v="fijo" onclick="setTipo('fijo')"><i class="bi bi-receipt"></i> Fijo</button>
-          <button type="button" data-v="ocio" onclick="setTipo('ocio')"><i class="bi bi-star"></i> Ocio</button>
-          <button type="button" data-v="deuda" onclick="setTipo('deuda')"><i class="bi bi-credit-card"></i> Pago tarjeta</button>
-          <button type="button" data-v="ingreso" onclick="setTipo('ingreso')"><i class="bi bi-cash-coin"></i> Ingreso</button>
-          <button type="button" data-v="disposicion" onclick="setTipo('disposicion')"><i class="bi bi-arrow-down-left-circle"></i> Disposición</button>
-        </div>
-        <select id="g-tipo" onchange="onTipoChange()" hidden>
-          <option value="hormiga">Gasto hormiga</option>
-          <option value="fijo">Gasto fijo</option>
-          <option value="ocio">Ocio</option>
-          <option value="deuda">Pago a tarjeta / deuda</option>
-          <option value="ingreso">Ingreso (entró dinero)</option>
-          <option value="disposicion">Disposición de tarjeta</option>
+    <!-- 1. registrar -->
+    <div class="card reg">
+      <h2><i class="bi bi-plus-circle"></i> Registrar movimiento</h2>
+      <div class="tipo-seg" id="tipo-seg">
+        <button type="button" data-v="hormiga" class="on" onclick="setTipo('hormiga')"><i class="bi bi-cup-hot"></i> Hormiga</button>
+        <button type="button" data-v="fijo" onclick="setTipo('fijo')"><i class="bi bi-receipt"></i> Fijo</button>
+        <button type="button" data-v="ocio" onclick="setTipo('ocio')"><i class="bi bi-star"></i> Ocio</button>
+        <button type="button" data-v="deuda" onclick="setTipo('deuda')"><i class="bi bi-credit-card"></i> Pago tarjeta</button>
+        <button type="button" data-v="ingreso" onclick="setTipo('ingreso')"><i class="bi bi-cash-coin"></i> Ingreso</button>
+        <button type="button" data-v="disposicion" onclick="setTipo('disposicion')"><i class="bi bi-arrow-down-left-circle"></i> Disposición</button>
+      </div>
+      <select id="g-tipo" onchange="onTipoChange()" hidden>
+        <option value="hormiga">Gasto hormiga</option>
+        <option value="fijo">Gasto fijo</option>
+        <option value="ocio">Ocio</option>
+        <option value="deuda">Pago a tarjeta / deuda</option>
+        <option value="ingreso">Ingreso (entró dinero)</option>
+        <option value="disposicion">Disposición de tarjeta</option>
+      </select>
+      <div class="reg-row">
+        <div class="amtbox"><span>$</span><input id="g-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+        <select id="g-cat"></select>
+      </div>
+      <div class="reg-row" id="g-pago-wrap">
+        <select id="g-pago" title="¿Con qué pagaste?" style="width:100%;" onchange="onPagoChange()"></select>
+      </div>
+      <div class="reg-row" id="g-meses-wrap" style="display:none;">
+        <select id="g-meses" title="¿A cuántos meses?" style="width:100%;">
+          <option value="">¿A cuántos meses sin intereses? (se agrega a la pestaña MSI)</option>
+          <option value="3">3 meses</option><option value="6">6 meses</option><option value="9">9 meses</option>
+          <option value="10">10 meses</option><option value="12">12 meses</option><option value="15">15 meses</option>
+          <option value="18">18 meses</option><option value="24">24 meses</option>
         </select>
-        <div class="reg-row">
-          <div class="amtbox"><span>$</span><input id="g-amt" type="text" inputmode="decimal" placeholder="0" autocomplete="off"></div>
-          <select id="g-cat"></select>
-        </div>
-        <div class="reg-row" id="g-pago-wrap">
-          <select id="g-pago" title="¿Con qué pagaste?" style="width:100%;" onchange="onPagoChange()"></select>
-        </div>
-        <div class="reg-row" id="g-meses-wrap" style="display:none;">
-          <select id="g-meses" title="¿A cuántos meses?" style="width:100%;">
-            <option value="">¿A cuántos meses sin intereses? (se agrega a la pestaña MSI)</option>
-            <option value="3">3 meses</option><option value="6">6 meses</option><option value="9">9 meses</option>
-            <option value="10">10 meses</option><option value="12">12 meses</option><option value="15">15 meses</option>
-            <option value="18">18 meses</option><option value="24">24 meses</option>
-          </select>
-        </div>
-        <div class="reg-row">
-          <input id="g-desc" placeholder="Detalle (opcional)">
-          <input id="g-fecha" type="date">
-          <div id="g-motivo-wrap" style="display:flex;"><select id="g-motivo" style="width:100%;" title="¿Por qué lo gastaste? (opcional)"></select></div>
-        </div>
-        <button type="button" class="btn-reg" onclick="addMov()"><i class="bi bi-check-circle"></i> Registrar</button>
-        <div id="preset-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"></div>
-        <div class="tip" id="tipo-tip"></div>
       </div>
+      <div class="reg-row">
+        <input id="g-desc" placeholder="Detalle (opcional)">
+        <input id="g-fecha" type="date">
+        <div id="g-motivo-wrap" style="display:flex;"><select id="g-motivo" style="width:100%;" title="¿Por qué lo gastaste? (opcional)"></select></div>
+      </div>
+      <button type="button" class="btn-reg" onclick="addMov()"><i class="bi bi-check-circle"></i> Registrar</button>
+      <div id="preset-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"></div>
+      <div class="tip" id="tipo-tip"></div>
+    </div>
 
-      <div class="card hero green">
-        <div class="seg" id="limit-seg">
-          <button data-v="dia" class="on">Día</button>
-          <button data-v="semana">Semana</button>
-          <button data-v="mes">Mes</button>
-        </div>
-        <h2 style="margin-top:12px;" id="limit-label"><i class="bi bi-cup-hot"></i> Gastos hormiga · te queda hoy</h2>
-        <div class="big" id="limit-left">$100</div>
-        <div class="pbar"><span id="limit-bar" style="width:0%"></span></div>
-        <div class="hrow">
-          <div class="hstat"><div class="n" id="limit-spent">$0</div><div class="l" id="limit-spent-l">Hormiga hoy</div></div>
-          <div class="hstat"><div class="n" id="limit-of">$100</div><div class="l">Límite</div></div>
-          <div class="hstat"><div class="n" id="limit-month">$3,000</div><div class="l">Queda del mes</div></div>
-        </div>
-        <div class="push">
-          <div id="hormiga-breakdown" class="chips"></div>
-          <div id="hormiga-motivos" class="chips"></div>
-        </div>
-      </div>
 
-      <div class="card hero violet">
-        <h2><i class="bi bi-star"></i> <span id="ocio-label">Ocio · te queda este mes</span></h2>
-        <div class="big" id="ocio-left">$0</div>
-        <div class="pbar"><span id="ocio-bar" style="width:0%"></span></div>
-        <div class="hrow">
-          <div class="hstat"><div class="n" id="ocio-spent">$0</div><div class="l">Gastado en ocio</div></div>
-          <div class="hstat"><div class="n" id="ocio-of">$0</div><div class="l">Presupuesto</div></div>
-        </div>
-        <div class="push">
-          <div id="ocio-chips" class="chips"></div>
-          <div id="ocio-hint" style="font-size:12px;opacity:.85;margin-top:12px;"></div>
-        </div>
-      </div>
+    <!-- 2. qué se gastó en cada cosa -->
+    <div class="card">
+      <h2><i class="bi bi-list-ul"></i> Movimientos del mes</h2>
+      <div id="g-grupos"></div>
     </div>
 
     <!-- estado de flujo del mes -->
@@ -690,16 +672,49 @@ button.ph-r{font-family:var(--fm);}
       <div id="flow-timeline" style="margin-top:6px;"></div>
     </div>
 
-    <!-- movimientos + categorías -->
-    <div class="grid g2">
-      <div class="card">
-        <h2><i class="bi bi-list-ul"></i> Movimientos del mes</h2>
-        <div id="g-grupos"></div>
+    <!-- 5. tipos de gasto -->
+    <div class="card">
+      <h2><i class="bi bi-tag"></i> Gasto por categoría</h2>
+      <div class="cat-wrap">
+        <div class="cat-pie"><canvas id="gastos-pie"></canvas></div>
+        <div id="cat-breakdown"></div>
       </div>
-      <div class="card">
-        <h2><i class="bi bi-tag"></i> Gasto por categoría</h2>
-        <div style="max-width:280px;margin:0 auto;position:relative;height:260px;"><canvas id="gastos-pie"></canvas></div>
-        <div id="cat-breakdown" style="margin-top:18px;"></div>
+    </div>
+
+    <!-- 6. tus límites -->
+    <div class="g-lim">
+      <div class="card hero green">
+        <div class="seg" id="limit-seg">
+          <button data-v="dia" class="on">Día</button>
+          <button data-v="semana">Semana</button>
+          <button data-v="mes">Mes</button>
+        </div>
+        <h2 style="margin-top:12px;" id="limit-label"><i class="bi bi-cup-hot"></i> Gastos hormiga · te queda hoy</h2>
+        <div class="big" id="limit-left">$100</div>
+        <div class="pbar"><span id="limit-bar" style="width:0%"></span></div>
+        <div class="hrow">
+          <div class="hstat"><div class="n" id="limit-spent">$0</div><div class="l" id="limit-spent-l">Hormiga hoy</div></div>
+          <div class="hstat"><div class="n" id="limit-of">$100</div><div class="l">Límite</div></div>
+          <div class="hstat"><div class="n" id="limit-month">$3,000</div><div class="l">Queda del mes</div></div>
+        </div>
+        <div class="push">
+          <div id="hormiga-breakdown" class="chips"></div>
+          <div id="hormiga-motivos" class="chips"></div>
+        </div>
+      </div>
+
+      <div class="card hero violet">
+        <h2><i class="bi bi-star"></i> <span id="ocio-label">Ocio · te queda este mes</span></h2>
+        <div class="big" id="ocio-left">$0</div>
+        <div class="pbar"><span id="ocio-bar" style="width:0%"></span></div>
+        <div class="hrow">
+          <div class="hstat"><div class="n" id="ocio-spent">$0</div><div class="l">Gastado en ocio</div></div>
+          <div class="hstat"><div class="n" id="ocio-of">$0</div><div class="l">Presupuesto</div></div>
+        </div>
+        <div class="push">
+          <div id="ocio-chips" class="chips"></div>
+          <div id="ocio-hint" style="font-size:12px;opacity:.85;margin-top:12px;"></div>
+        </div>
       </div>
     </div>
 
@@ -1416,7 +1431,6 @@ function renderGastos(){
     {k:'hormiga',lbl:'Hormiga',v:salioTipo('hormiga'),col:'var(--sage)'},
     {k:'ocio',lbl:'Ocio',v:salioTipo('ocio'),col:'var(--violet)'},
     {k:'deuda',lbl:'Deuda',v:salioTipo('deuda'),col:'var(--danger)'},
-    {k:'ajuste',lbl:'Ajustes',v:salioTipo('ajuste'),col:'var(--muted)'},
     {k:'ahorro',lbl:'Ahorro',v:ahorroMes,col:'var(--goldd)'},
   ];
   const totalFlujo=flujos.reduce((a,f)=>a+f.v,0);
@@ -2709,11 +2723,11 @@ const TOUR=[
   {tab:'presupuesto',sel:()=>document.querySelector('#budget-tbl .btbl'),t:'Paso 2: tu presupuesto',x:'Decide cuánto gastarás en cada cosa. Ponle monto con <b>editar</b>, quita con <b>×</b> lo que no uses o agrega lo tuyo con <b>+ agregar</b>. Más adelante verás aquí cuánto llevas gastado contra lo planeado.'},
   {tab:'presupuesto',sel:()=>[...document.querySelectorAll('#budget-tbl .btbl')].find(t=>/^\s*Hormiga/.test(t.textContent)),t:'Hormiga y Ocio',x:'<b>Hormiga</b> son compras pequeñas que no planeaste (café, antojos). La suma de esta sección es tu límite. <b>Ocio</b> es lo que sí planeas disfrutar (salidas, viajes). Separarlos te ayuda a gastar sin culpa.'},
   {tab:'gastos',sel:'#tipo-seg',t:'Registrar: elige el tipo',x:'<b>Hormiga</b>: compra pequeña no planeada. <b>Fijo</b>: lo de cada mes (renta, luz). <b>Ocio</b>: gusto planeado. <b>Deuda</b>: un abono (baja el saldo solo). <b>Ingreso</b>: dinero que entra.'},
-  {tab:'gastos',sel:'.g-top .reg',t:'Aquí registras todo',x:'Escribe el monto, elige la categoría (y si quieres detalle, fecha o motivo) y toca <b>Registrar</b>. Los botoncitos de abajo son atajos de un toque para tus gastos de siempre.'},
-  {tab:'gastos',sel:'.g-top .hero.green',t:'Tu límite hormiga',x:'Cuánto te queda para gastos pequeños: hoy, esta semana o este mes (botones Día / Semana / Mes). Debajo ves en qué se te va.'},
-  {tab:'gastos',sel:'.g-top .hero.violet',t:'Tu ocio',x:'Lo que te queda de lo que planeaste para disfrutar este mes. Si te pasas, la app te sugiere ajustar el plan en lugar de esconder el gasto.'},
-  {tab:'gastos',sel:cardDe('#flow-prev'),t:'A dónde va tu dinero',x:'Lo que entró, salió y ahorraste este mes. Lo que te sobra de un mes se <b>arrastra</b> al siguiente. El ✎ junto a “Saldo anterior” te deja ajustarlo.'},
+  {tab:'gastos',sel:'.reg',t:'Aquí registras todo',x:'Escribe el monto, elige la categoría (y si quieres detalle, fecha o motivo) y toca <b>Registrar</b>. Los botoncitos de abajo son atajos de un toque para tus gastos de siempre.'},
   {tab:'gastos',sel:cardDe('#g-grupos'),t:'Tus movimientos',x:'Todo lo que registras queda aquí, ordenado por tipo. Toca <b>✎</b> para corregir o cambiar de tipo y <b>×</b> para borrar.'},
+  {tab:'gastos',sel:cardDe('#flow-prev'),t:'A dónde va tu dinero',x:'Lo que entró, salió y ahorraste este mes. Lo que te sobra de un mes se <b>arrastra</b> al siguiente. El ✎ junto a “Saldo anterior” te deja ajustarlo.'},
+  {tab:'gastos',sel:'.g-lim .hero.green',t:'Tu límite hormiga',x:'Cuánto te queda para gastos pequeños: hoy, esta semana o este mes (botones Día / Semana / Mes). Debajo ves en qué se te va.'},
+  {tab:'gastos',sel:'.g-lim .hero.violet',t:'Tu ocio',x:'Lo que te queda de lo que planeaste para disfrutar este mes. Si te pasas, la app te sugiere ajustar el plan en lugar de esconder el gasto.'},
   {tab:'fechas',sel:cardDe('#fechas-list'),t:'Fechas de pago',x:'Anota tus pagos y cobros de cada mes: renta, suscripciones, corte y pago de tarjetas, tu quincena. Si hoy toca alguno, te avisa arriba; también puedes llevarlos a tu calendario.'},
   {tab:'deudas',sel:cardDe('#debt-list'),t:'Tus deudas',x:'Registra lo que debes. La app te sugiere atacar primero la de <b>mayor tasa</b> (método avalancha). Cuando registras un abono en Gastos → Deuda, el saldo baja solo.'},
   {tab:'msi',sel:cardDe('#msi-groups'),t:'Meses sin intereses',x:'Tus compras a MSI: mensualidad, cuántas llevas pagadas y cuándo terminan. La suma se cuenta sola en tu presupuesto.'},
