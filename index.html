@@ -636,12 +636,6 @@ button.ph-r{font-family:var(--fm);}
     </div>
 
 
-    <!-- 2. qué se gastó en cada cosa -->
-    <div class="card">
-      <h2><i class="bi bi-list-ul"></i> Movimientos del mes</h2>
-      <div id="g-grupos"></div>
-    </div>
-
     <!-- estado de flujo del mes -->
     <div class="card">
       <h2><i class="bi bi-cash-coin"></i> A dónde va tu dinero este mes</h2>
@@ -716,6 +710,12 @@ button.ph-r{font-family:var(--fm);}
           <div id="ocio-hint" style="font-size:12px;opacity:.85;margin-top:12px;"></div>
         </div>
       </div>
+    </div>
+
+    <!-- 7. movimientos del mes (al final) -->
+    <div class="card">
+      <h2><i class="bi bi-list-ul"></i> Movimientos del mes</h2>
+      <div id="g-grupos"></div>
     </div>
 
     <!-- detalle opcional -->
@@ -2724,10 +2724,10 @@ const TOUR=[
   {tab:'presupuesto',sel:()=>[...document.querySelectorAll('#budget-tbl .btbl')].find(t=>/^\s*Hormiga/.test(t.textContent)),t:'Hormiga y Ocio',x:'<b>Hormiga</b> son compras pequeñas que no planeaste (café, antojos). La suma de esta sección es tu límite. <b>Ocio</b> es lo que sí planeas disfrutar (salidas, viajes). Separarlos te ayuda a gastar sin culpa.'},
   {tab:'gastos',sel:'#tipo-seg',t:'Registrar: elige el tipo',x:'<b>Hormiga</b>: compra pequeña no planeada. <b>Fijo</b>: lo de cada mes (renta, luz). <b>Ocio</b>: gusto planeado. <b>Deuda</b>: un abono (baja el saldo solo). <b>Ingreso</b>: dinero que entra.'},
   {tab:'gastos',sel:'.reg',t:'Aquí registras todo',x:'Escribe el monto, elige la categoría (y si quieres detalle, fecha o motivo) y toca <b>Registrar</b>. Los botoncitos de abajo son atajos de un toque para tus gastos de siempre.'},
-  {tab:'gastos',sel:cardDe('#g-grupos'),t:'Tus movimientos',x:'Todo lo que registras queda aquí, ordenado por tipo. Toca <b>✎</b> para corregir o cambiar de tipo y <b>×</b> para borrar.'},
   {tab:'gastos',sel:cardDe('#flow-prev'),t:'A dónde va tu dinero',x:'Lo que entró, salió y ahorraste este mes. Lo que te sobra de un mes se <b>arrastra</b> al siguiente. El ✎ junto a “Saldo anterior” te deja ajustarlo.'},
   {tab:'gastos',sel:'.g-lim .hero.green',t:'Tu límite hormiga',x:'Cuánto te queda para gastos pequeños: hoy, esta semana o este mes (botones Día / Semana / Mes). Debajo ves en qué se te va.'},
   {tab:'gastos',sel:'.g-lim .hero.violet',t:'Tu ocio',x:'Lo que te queda de lo que planeaste para disfrutar este mes. Si te pasas, la app te sugiere ajustar el plan en lugar de esconder el gasto.'},
+  {tab:'gastos',sel:cardDe('#g-grupos'),t:'Tus movimientos',x:'Todo lo que registras queda aquí, ordenado por tipo. Toca <b>✎</b> para corregir o cambiar de tipo y <b>×</b> para borrar.'},
   {tab:'fechas',sel:cardDe('#fechas-list'),t:'Fechas de pago',x:'Anota tus pagos y cobros de cada mes: renta, suscripciones, corte y pago de tarjetas, tu quincena. Si hoy toca alguno, te avisa arriba; también puedes llevarlos a tu calendario.'},
   {tab:'deudas',sel:cardDe('#debt-list'),t:'Tus deudas',x:'Registra lo que debes. La app te sugiere atacar primero la de <b>mayor tasa</b> (método avalancha). Cuando registras un abono en Gastos → Deuda, el saldo baja solo.'},
   {tab:'msi',sel:cardDe('#msi-groups'),t:'Meses sin intereses',x:'Tus compras a MSI: mensualidad, cuántas llevas pagadas y cuándo terminan. La suma se cuenta sola en tu presupuesto.'},
