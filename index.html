@@ -1238,6 +1238,8 @@ const r2=n=>Math.round(n*100)/100;
 // sube (delta>0) o baja (delta<0) el saldo de una deuda/tarjeta
 function moverDeuda(nombre,delta){
   const d=S.debts.find(x=>x.name===nombre);if(!d)return false;
+  // saldo a favor (pagaste de más): los cargos nuevos lo usan primero antes de subir la deuda
+  if(delta>0&&d.aFavor>0){const usa=Math.min(d.aFavor,delta);d.aFavor=r2(d.aFavor-usa);delta=r2(delta-usa);if(!d.aFavor)delete d.aFavor;}
   d.bal=Math.max(0,r2(d.bal+delta));
   if(d.bal>(d.start||0))d.start=d.bal;
   return true;
@@ -1926,14 +1928,15 @@ function renderBudget(){
       const pauseLbl=(it.pausa?' <span style="font-family:var(--fm);font-size:9px;color:var(--muted);">(en pausa)</span>':'')+(rango?` <span style="font-family:var(--fm);font-size:9px;color:${activo?'var(--goldd)':'var(--muted)'};">(${rango})</span>`:'');
       const gastado=S.movs.filter(m=>tiposDeArea(g.area).includes(m.tipo)&&m.cat===it.n&&mesKey(m.date)===mesActual).reduce((a,m)=>a+m.amt,0);
       const pctGasto=it.v>0?gastado/it.v*100:0;
-      const sinPres=it.v===0&&gastado>0;
+      const sinPres=it.v===0&&gastado>0&&!it.sinTope;
       // barra = lo gastado este mes contra lo presupuestado (tolerancia de 50 centavos por redondeo)
       const excedido=sinPres||(it.v>0&&gastado>it.v+0.5);
       const completo=!excedido&&it.v>0&&gastado>=it.v-0.5;
-      const barW=!activo?0:(excedido||completo?100:Math.max(0,pctGasto));
-      const barCol=excedido?'var(--danger)':(completo?'var(--pine)':'var(--sage)');
+      const barW=!activo?0:(it.sinTope&&!it.v)?(gastado>0?100:0):(excedido||completo?100:Math.max(0,pctGasto));
+      const barCol=excedido?'var(--danger)':(completo?'var(--pine)':(it.sinTope?'var(--ml)':'var(--sage)'));
       const gastoColor=gastado===0?'var(--muted)':(excedido?'var(--danger)':(completo?'var(--pine)':'var(--ml)'));
-      const gastoTxt=!activo?'':sinPres?`${money(gastado)} gastado este mes · sin presupuesto asignado`
+      const gastoTxt=!activo?'':(it.sinTope&&!it.v)?(gastado>0?`${money(gastado)} gastado este mes · sin tope`:'sin gastos registrados este mes · sin tope')
+        :sinPres?`${money(gastado)} gastado este mes · sin presupuesto asignado`
         :excedido?`${money(gastado)} gastado este mes (${Math.round(pctGasto)}%) · te pasaste por ${money(gastado-it.v)}`
         :completo?`${money(gastado)} gastado este mes · cubierto ✓`
         :gastado>0?`${money(gastado)} gastado este mes (${Math.round(pctGasto)}%) · faltan ${money(it.v-gastado)}`
@@ -2402,7 +2405,7 @@ function renderDeudas(){
     const detalle=items.map(d=>`${d.name}: ${money(d.bal)}`).join(' + ');
     return `<div class="prow"><div class="top"><div class="name" style="font-size:13px;">${b}</div><div class="amt">${money(total)}</div></div>${items.length>1?`<div class="paid">${detalle}</div>`:''}</div>`;
   }).join(''):'<div class="empty">Sin deudas registradas.</div>';
-  $('#debt-list').innerHTML=S.debts.length?S.debts.map((d,i)=>{const pl=d.start>0?Math.max(0,d.bal/d.start*100):0;const paid=d.start-d.bal;return `<div class="prow"><div class="top"><div class="name">${d.name}<span class="rate ${d.hot?'hot':'zero'}">${d.rate}</span></div><div style="display:flex;align-items:center;gap:6px;"><div class="amt">${money(d.bal)}</div><button class="del" onclick="delDebt(${i})" title="Quitar de la lista">×</button></div></div><div class="track"><span class="${d.hot?'hot':'zero'}" style="width:${pl}%"></span></div>${paid>0?`<div class="paid">Pagado: ${money(paid)}</div>`:''}</div>`;}).join(''):'<div class="empty">Sin deudas registradas. Cuando compres algo a crédito (auto, depa, etc.) agrégalo aquí abajo.</div>';
+  $('#debt-list').innerHTML=S.debts.length?S.debts.map((d,i)=>{const pl=d.start>0?Math.max(0,d.bal/d.start*100):0;const paid=d.start-d.bal;return `<div class="prow"><div class="top"><div class="name">${d.name}<span class="rate ${d.hot?'hot':'zero'}">${d.rate}</span></div><div style="display:flex;align-items:center;gap:6px;"><div class="amt">${money(d.bal)}</div><button class="del" onclick="delDebt(${i})" title="Quitar de la lista">×</button></div></div><div class="track"><span class="${d.hot?'hot':'zero'}" style="width:${pl}%"></span></div>${paid>0?`<div class="paid">Pagado: ${money(paid)}</div>`:''}${d.aFavor>0?`<div class="paid" style="color:var(--pine);">Saldo a favor: ${moneyC(d.aFavor)} (se usa en los próximos cargos)</div>`:''}</div>`;}).join(''):'<div class="empty">Sin deudas registradas. Cuando compres algo a crédito (auto, depa, etc.) agrégalo aquí abajo.</div>';
   const sel=$('#d-sel');
   if(sel){
     const prev=sel.value;
@@ -2842,7 +2845,7 @@ function importLeer(inp){
   const rd=new FileReader();
   rd.onload=()=>{
     let p;try{p=JSON.parse(rd.result);}catch(e){alert('El archivo no es un JSON válido.');return;}
-    const SECCIONES=['agregar','borrar','deudas','msi','presupuesto','fechas','nota','fondo','metas'];
+    const SECCIONES=['agregar','borrar','editar','deudas','msi','presupuesto','fechas','nota','fondo','metas','ahorros'];
     if(!p||!SECCIONES.some(k=>p[k]!=null)||Array.isArray(p.movs)){alert('Ese archivo no parece un archivo de cambios de Mi dinero. Un respaldo completo no se importa por aquí.');return;}
     impPatch=p;importPreview();
   };
@@ -2861,7 +2864,7 @@ function mesSiguiente(k){const [y,m]=k.split('-').map(Number);const d=new Date(y
 // aplica el archivo de cambios sobre una COPIA de tus datos; devuelve la copia y el detalle de lo que hizo
 function simularCambios(p){
   const copia=JSON.parse(JSON.stringify(S));
-  const log={borrados:[],noEncontrados:[],agregados:[],repetidos:[],deudas:[],ajustesQuitados:[],errores:[]};
+  const log={borrados:[],noEncontrados:[],agregados:[],editados:[],repetidos:[],deudas:[],ajustesQuitados:[],errores:[]};
   // 1) borrar: solo si hay exactamente un movimiento que coincide
   (p.borrar||[]).forEach(b=>{
     const amt=r2(Math.abs(+b.amt));
@@ -2880,10 +2883,25 @@ function simularCambios(p){
     if(d.bal!=null){ex.bal=r2(+d.bal);if(ex.bal>(ex.start||0))ex.start=ex.bal;}
     if(d.rate!=null)ex.rate=d.rate;
     if(d.hot!=null)ex.hot=!!d.hot;
+    if(d.aFavor!=null){if(+d.aFavor>0)ex.aFavor=r2(+d.aFavor);else delete ex.aFavor;}
     mapa[d.name.toLowerCase()]=ex.name;
     log.deudas.push({pedido:d.name,real:ex.name,nueva:!antes,antes,despues:{...ex}});
   });
   const nombreTarjeta=n=>{if(!n)return n;const m=mapa[String(n).toLowerCase()];if(m)return m;const r=resolverDeuda(n,copia.debts);return r?r.name:n;};
+  // 2b) editar por id: corrige campos de movimientos ya capturados, sin mover saldos de deuda
+  //     (los saldos del archivo ya los incluyen); "" o null borra el campo (ej. "tarjeta": "")
+  (p.editar||[]).forEach(e=>{
+    const m=copia.movs.find(x=>x.id===e.id);
+    if(!m){log.errores.push('No encontré el movimiento con id '+e.id+'; no cambié nada ahí.');return;}
+    if(m.tipo==='ajuste'||m.auto){log.errores.push('El movimiento '+e.id+' es un ajuste o un cargo automático; no lo edito.');return;}
+    const antes={...m};
+    const c={...e};delete c.id;
+    if(c.amt!=null)c.amt=r2(Math.abs(+c.amt));
+    if(c.tarjeta)c.tarjeta=nombreTarjeta(c.tarjeta);
+    if((c.tipo||m.tipo)==='deuda'&&c.cat)c.cat=nombreTarjeta(c.cat);
+    copiarCampos(m,c,['tipo','cat','desc','amt','date','tarjeta','motivo']);
+    log.editados.push({antes,despues:{...m}});
+  });
   // 3) agregar, sin volver a mover saldos de deuda (los saldos del archivo ya los incluyen); no duplica
   let id=Date.now();
   (p.agregar||[]).forEach(a=>{
@@ -2943,11 +2961,11 @@ function aplicarExtras(p,copia,log){
       if(r.v==null){L('Presupuesto','No encontré "'+r.n+'" en '+r.area,true);return;}
       if(!area){area={area:r.area,items:[]};copia.budgetItems.push(area);}
       it={n:r.n,v:r.v};area.items.push(it);
-      copiarCampos(it,r,['desde','hasta','pausa']);
+      copiarCampos(it,r,['desde','hasta','pausa','sinTope']);
       L('Presupuesto',`Agregar a ${area.area}: ${it.n} ${money(it.v)}/mes${rangoTxt(it)?' ('+rangoTxt(it)+')':''}`);return;
     }
     const antes=`${money(it.v)}${it.pausa?' en pausa':''}${rangoTxt(it)?' ('+rangoTxt(it)+')':''}`;
-    copiarCampos(it,r,['v','pausa','desde','hasta']);
+    copiarCampos(it,r,['v','pausa','desde','hasta','sinTope']);
     L('Presupuesto',`${area.area} · ${it.n}: ${antes} → ${money(it.v)}${it.pausa?' en pausa':''}${rangoTxt(it)?' ('+rangoTxt(it)+')':''}`);
   });
   // fechas recurrentes: por nombre (+ día si lo das)
@@ -2985,6 +3003,17 @@ function aplicarExtras(p,copia,log){
     if(p.fondo.meta!=null)copia.goal=p.fondo.meta;
     L('Ahorro',`Fondo: ${antes} → ${copia.goalNombre||'Fondo de emergencia'} · meta ${money(copia.goal)}`);
   }
+  // ahorros: aportes nuevos; "rendimiento": true no lleva fecha para no restar de tu efectivo
+  ((p.ahorros&&p.ahorros.agregar)||[]).forEach(a=>{
+    copia.ahorros=copia.ahorros||[];
+    const amt=r2(Math.abs(+a.amt));if(!(amt>0)){L('Ahorro','Aporte sin monto: '+JSON.stringify(a),true);return;}
+    const ap={id:Math.max(Date.now(),...copia.ahorros.map(x=>x.id||0))+1,amt,desc:a.desc||(a.rendimiento?'Rendimiento':'Aporte')};
+    if(a.date&&!a.rendimiento)ap.date=a.date;
+    if(a.meta){const mt=(copia.metas||[]).find(x=>igual(x.nom,a.meta));if(mt)ap.meta=mt.id;}
+    if(copia.ahorros.some(x=>Math.abs(x.amt-ap.amt)<0.005&&igual(x.desc,ap.desc))){L('Ahorro','Ya existía, no se duplica: '+ap.desc);return;}
+    copia.ahorros.push(ap);
+    L('Ahorro',`Aporte: ${ap.desc} · ${moneyC(amt)}${a.rendimiento?' (rendimiento, no sale de tu efectivo)':''}`);
+  });
   (p.metas||[]).forEach(a=>{
     copia.metas=copia.metas||[];
     let m=copia.metas.find(x=>igual(x.nom,a.nom));
@@ -3016,11 +3045,16 @@ function importPreview(){
   h+='<h4>Movimientos a borrar</h4>';
   h+=log.borrados.length?'<ul>'+log.borrados.map(m=>'<li>'+movTxt(m)+'</li>').join('')+'</ul>':'<div>Ninguno.</div>';
   if(log.noEncontrados.length)h+='<div style="color:var(--muted);">No encontré (ya no existe, nada que borrar): '+log.noEncontrados.map(b=>esc((b.desc||b.tipo)+' '+b.date)).join(', ')+'</div>';
+  if(log.editados.length){
+    const campos=['tipo','cat','desc','amt','date','tarjeta','motivo'];
+    const val=(m,k)=>m[k]==null||m[k]===''?'—':(k==='amt'?moneyC(m[k]):esc(m[k]));
+    h+=`<h4>Movimientos a corregir (${log.editados.length})</h4><ul>`+log.editados.map(({antes,despues})=>'<li>'+movTxt(antes)+'<br>'+campos.filter(k=>String(antes[k]??'')!==String(despues[k]??'')).map(k=>`&nbsp;&nbsp;${k}: ${val(antes,k)} → <b>${val(despues,k)}</b>`).join('<br>')+'</li>').join('')+'</ul>';
+  }
   h+=`<h4>Movimientos a agregar (${log.agregados.length})</h4>`;
   h+=log.agregados.length?'<ul>'+log.agregados.map(m=>'<li>'+movTxt(m)+'</li>').join('')+'</ul>':'<div>Ninguno.</div>';
   if(log.repetidos.length)h+=`<div style="color:var(--muted);">${log.repetidos.length} ya estaban registrados y no se duplican.</div>`;
   if(log.deudas.length){
-    h+='<h4>Deudas</h4><ul>'+log.deudas.map(d=>`<li><b>${esc(d.real)}</b>${d.real.toLowerCase()!==d.pedido.toLowerCase()?' (archivo: "'+esc(d.pedido)+'")':''}${d.nueva?' <span class="bad">nueva</span>':''}: ${d.antes?moneyC(d.antes.bal)+' → ':''}<b>${moneyC(d.despues.bal)}</b> · ${esc(d.despues.rate)}${d.antes&&d.antes.rate!==d.despues.rate?' (antes "'+esc(d.antes.rate)+'")':''} · ${d.despues.hot?'cara':'no cara'}</li>`).join('')+'</ul>';
+    h+='<h4>Deudas</h4><ul>'+log.deudas.map(d=>`<li><b>${esc(d.real)}</b>${d.real.toLowerCase()!==d.pedido.toLowerCase()?' (archivo: "'+esc(d.pedido)+'")':''}${d.nueva?' <span class="bad">nueva</span>':''}: ${d.antes?moneyC(d.antes.bal)+' → ':''}<b>${moneyC(d.despues.bal)}</b> · ${esc(d.despues.rate)}${d.antes&&d.antes.rate!==d.despues.rate?' (antes "'+esc(d.antes.rate)+'")':''} · ${d.despues.hot?'cara':'no cara'}${d.despues.aFavor?' · saldo a favor '+moneyC(d.despues.aFavor):''}</li>`).join('')+'</ul>';
   }
   if(log.ajustesQuitados.length)h+='<div>Se quita el saldo inicial puesto a mano en '+log.ajustesQuitados.map(a=>mesLabel(a.mes)+' ('+moneyC(a.valor)+')').join(', ')+' para que arranque con el cierre del mes anterior.</div>';
   ['MSI','Presupuesto','Fechas','Nota','Ahorro'].forEach(sec=>{
