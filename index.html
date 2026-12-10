@@ -112,7 +112,6 @@ h1 em{font-style:normal;font-weight:700;color:var(--gold);}
 .inv-q{margin-bottom:12px;}
 .inv-q .q{font-size:13px;font-weight:500;margin-bottom:6px;}
 .inv-opts{display:flex;flex-wrap:wrap;gap:6px;}
-#invertir .grid{grid-template-columns:minmax(0,1fr)!important;}
 .inv-opt{font-family:var(--fb);font-size:13px;font-weight:600;padding:9px 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ml);cursor:pointer;transition:.15s;}
 .inv-opt:hover{border-color:var(--violet);}
 .inv-opt.on{border-color:transparent;background:var(--violet);color:#fff;}
@@ -272,8 +271,23 @@ body::before{opacity:.5;}
 .cat-wrap{display:grid;grid-template-columns:1fr;gap:18px;align-items:center;}
 .cat-pie{position:relative;height:260px;max-width:300px;width:100%;margin:0 auto;}
 @media(min-width:720px){.cat-wrap{grid-template-columns:280px minmax(0,1fr);gap:28px;}}
-/* todo en una sola columna, como un documento: sin huecos ni tarjetas de alturas distintas lado a lado */
-#presupuesto .g75>.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:stretch;}
+/* bloques que se ajustan: las tarjetas de una fila miden lo mismo y la última de cada columna rellena, para que no queden huecos */
+@media(min-width:1100px){
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;}
+  .g75{grid-template-columns:minmax(0,7fr) minmax(0,5fr);}
+  .g2>.stack,.g75>.stack{display:flex;flex-direction:column;}
+  .g2>.stack>.card:last-child{flex:1;}
+  #deudas .g75>.stack{position:sticky;top:24px;align-self:start;}
+}
+/* Deudas, Resumen e Invertir se quedan en una sola columna */
+@media(min-width:1100px){
+  #deudas .g75,#resumen .g2,#invertir .g2{grid-template-columns:minmax(0,1fr);}
+  #deudas .g75>.stack{position:static;}
+}
+/* presupuesto: la lista ocupa todo el ancho en columnas que solo aparecen si caben; abajo, dos bloques parejos */
+#presupuesto .g75{grid-template-columns:minmax(0,1fr);}
+#presupuesto .g75>.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));align-items:stretch;position:static;}
+.bgrid{column-width:520px;column-gap:36px;}
 /* registrar: la tarjeta protagonista */
 .reg{border:1px solid rgba(92,84,128,.28);box-shadow:0 2px 6px rgba(43,42,69,.08),0 14px 34px rgba(92,84,128,.14);background:linear-gradient(180deg,#fff 0%,#faf8ff 100%);padding:20px 22px;}
 .reg h2{font-size:15px;}
