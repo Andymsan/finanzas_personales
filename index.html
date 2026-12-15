@@ -2059,7 +2059,7 @@ function editarRevisar(){
   save();renderRevisar();
 }
 // ── calendario mensual de Fechas ──
-const FECHA_COL={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)'};
+const FECHA_COL={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)','salud':'var(--clay)'};
 let calMes=null,calSel=null;
 function calMover(d){
   if(d===0||!calMes){calMes=mesHoy();calSel=today();}
@@ -2122,7 +2122,7 @@ function renderFechas(){
   renderCalendario();
   const hoy=new Date().getDate();
   const orden=[...S.fechas].sort((a,b)=>{const da=a.dia<hoy?a.dia+31:a.dia;const db=b.dia<hoy?b.dia+31:b.dia;return da-db;});
-  const col={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)'};
+  const col={'membresía':'var(--sage)','límite tarjeta':'var(--danger)','corte':'var(--muted)','pago fijo':'var(--clay)','ingreso':'var(--pine)','pago único':'var(--gold)','salud':'var(--clay)'};
 
   // banner: qué se cobra hoy
   const hoyISO=today();
@@ -2845,7 +2845,7 @@ function importLeer(inp){
   const rd=new FileReader();
   rd.onload=()=>{
     let p;try{p=JSON.parse(rd.result);}catch(e){alert('El archivo no es un JSON válido.');return;}
-    const SECCIONES=['agregar','borrar','editar','deudas','msi','presupuesto','fechas','nota','fondo','metas','ahorros'];
+    const SECCIONES=['agregar','borrar','editar','deudas','msi','presupuesto','fechas','unicos','debitoReal','nota','fondo','metas','ahorros'];
     if(!p||!SECCIONES.some(k=>p[k]!=null)||Array.isArray(p.movs)){alert('Ese archivo no parece un archivo de cambios de Mi dinero. Un respaldo completo no se importa por aquí.');return;}
     impPatch=p;importPreview();
   };
@@ -2867,6 +2867,8 @@ function simularCambios(p){
   const log={borrados:[],noEncontrados:[],agregados:[],editados:[],repetidos:[],deudas:[],ajustesQuitados:[],errores:[]};
   // 1) borrar: solo si hay exactamente un movimiento que coincide
   (p.borrar||[]).forEach(b=>{
+    // por id: borra exactamente ese movimiento
+    if(b.id!=null){const m=copia.movs.find(x=>x.id===b.id);if(m){copia.movs=copia.movs.filter(x=>x!==m);log.borrados.push(m);}else log.noEncontrados.push({desc:'id '+b.id,date:''});return;}
     const amt=r2(Math.abs(+b.amt));
     let cands=copia.movs.filter(m=>m.date===b.date&&m.tipo===b.tipo&&Math.abs(m.amt-amt)<0.005);
     if(cands.length>1&&b.desc){const t=b.desc.toLowerCase();const f=cands.filter(m=>((m.desc||'')+' '+(m.cat||'')).toLowerCase().includes(t));if(f.length)cands=f;}
@@ -2893,7 +2895,7 @@ function simularCambios(p){
   (p.editar||[]).forEach(e=>{
     const m=copia.movs.find(x=>x.id===e.id);
     if(!m){log.errores.push('No encontré el movimiento con id '+e.id+'; no cambié nada ahí.');return;}
-    if(m.tipo==='ajuste'||m.auto){log.errores.push('El movimiento '+e.id+' es un ajuste o un cargo automático; no lo edito.');return;}
+    if(m.auto){log.errores.push('El movimiento '+e.id+' es un cargo automático; no lo edito.');return;}
     const antes={...m};
     const c={...e};delete c.id;
     if(c.amt!=null)c.amt=r2(Math.abs(+c.amt));
@@ -2992,6 +2994,19 @@ function aplicarExtras(p,copia,log){
       copia.fechas.push(f);L('Fechas','Agregar: '+desc(f));
     });
   }
+  // eventos únicos de Fechas (una sola fecha, ej. una cita): por nombre + fecha, no se duplican
+  ((p.unicos&&p.unicos.agregar)||[]).forEach(a=>{
+    copia.unicos=copia.unicos||[];
+    if(!a.nom||!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha||'')){L('Fechas','Evento único incompleto: '+JSON.stringify(a),true);return;}
+    if(copia.unicos.some(u=>igual(u.nom,a.nom)&&u.fecha===a.fecha)){L('Fechas','Ya existía, no se duplica: '+a.nom);return;}
+    const u={id:Math.max(Date.now(),...copia.unicos.map(x=>x.id||0))+1,nom:a.nom,fecha:a.fecha,tipo:a.tipo||'pago único',monto:a.monto==null?null:+a.monto};
+    copia.unicos.push(u);L('Fechas',`Evento único: ${u.nom} · ${u.fecha.slice(8)}/${u.fecha.slice(5,7)}/${u.fecha.slice(0,4)}${u.monto?' · '+moneyFecha(u.monto):''} · ${u.tipo}`);
+  });
+  // débito real (lo que tienes de verdad ese día), igual que el botón "ajustar"
+  if(p.debitoReal&&/^\d{4}-\d{2}-\d{2}$/.test(p.debitoReal.fecha||'')&&!isNaN(+p.debitoReal.monto)){
+    const antes=copia.debitoReal;copia.debitoReal={fecha:p.debitoReal.fecha,monto:r2(+p.debitoReal.monto)};
+    L('Débito real',`${antes?moneyC(antes.monto)+' al '+antes.fecha.slice(8)+'/'+antes.fecha.slice(5,7)+' → ':''}${moneyC(copia.debitoReal.monto)} al ${copia.debitoReal.fecha.slice(8)}/${copia.debitoReal.fecha.slice(5,7)}`);
+  }
   if(typeof p.nota==='string'){
     const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     // texto escapado; solo se permiten negritas <b>…</b>
@@ -3057,7 +3072,7 @@ function importPreview(){
     h+='<h4>Deudas</h4><ul>'+log.deudas.map(d=>`<li><b>${esc(d.real)}</b>${d.real.toLowerCase()!==d.pedido.toLowerCase()?' (archivo: "'+esc(d.pedido)+'")':''}${d.nueva?' <span class="bad">nueva</span>':''}: ${d.antes?moneyC(d.antes.bal)+' → ':''}<b>${moneyC(d.despues.bal)}</b> · ${esc(d.despues.rate)}${d.antes&&d.antes.rate!==d.despues.rate?' (antes "'+esc(d.antes.rate)+'")':''} · ${d.despues.hot?'cara':'no cara'}${d.despues.aFavor?' · saldo a favor '+moneyC(d.despues.aFavor):''}</li>`).join('')+'</ul>';
   }
   if(log.ajustesQuitados.length)h+='<div>Se quita el saldo inicial puesto a mano en '+log.ajustesQuitados.map(a=>mesLabel(a.mes)+' ('+moneyC(a.valor)+')').join(', ')+' para que arranque con el cierre del mes anterior.</div>';
-  ['MSI','Presupuesto','Fechas','Nota','Ahorro'].forEach(sec=>{
+  ['MSI','Presupuesto','Fechas','Débito real','Nota','Ahorro'].forEach(sec=>{
     const its=(log.extras||[]).filter(e=>e.sec===sec);
     if(its.length)h+=`<h4>${sec}</h4><ul>`+its.map(e=>`<li${e.mal?' class="bad"':''}>${esc(e.txt)}</li>`).join('')+'</ul>';
   });
