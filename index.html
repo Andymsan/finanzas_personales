@@ -268,9 +268,12 @@ body::before{opacity:.5;}
 .g-lim{display:grid;gap:14px;grid-template-columns:1fr;margin-bottom:14px;align-items:stretch;}
 .g-lim>.card{margin-bottom:0;}
 @media(min-width:720px){.g-lim{grid-template-columns:1fr 1fr;}}
-.cat-wrap{display:grid;grid-template-columns:1fr;gap:18px;align-items:center;}
-.cat-pie{position:relative;height:260px;max-width:300px;width:100%;margin:0 auto;}
-@media(min-width:720px){.cat-wrap{grid-template-columns:280px minmax(0,1fr);gap:28px;}}
+.cat-wrap{display:grid;grid-template-columns:1fr;gap:18px;align-items:start;}
+.cat-pie{position:relative;height:300px;max-width:340px;width:100%;margin:0 auto;}
+#cat-breakdown{max-height:320px;overflow-y:auto;padding-right:6px;}
+.cat-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;flex-shrink:0;}
+.cat-pct{font-family:var(--fm);font-size:10px;color:var(--muted);margin-left:6px;}
+@media(min-width:720px){.cat-wrap{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;}.cat-pie{height:380px;max-width:none;}#cat-breakdown{max-height:380px;}}
 /* bloques que se ajustan: las tarjetas de una fila miden lo mismo y la última de cada columna rellena, para que no queden huecos */
 @media(min-width:1100px){
   .g2{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;}
@@ -1508,7 +1511,9 @@ function renderGastos(){
   movsMes.filter(m=>m.tipo==='hormiga'||m.tipo==='fijo'||m.tipo==='ocio').forEach(m=>{byCat[m.cat]=(byCat[m.cat]||0)+m.amt;});
   const cats=Object.entries(byCat).sort((a,b)=>b[1]-a[1]);
   const maxCat=cats.length?cats[0][1]:1;
-  $('#cat-breakdown').innerHTML=cats.length?cats.map(([c,v])=>`<div class="prow"><div class="top"><div class="name" style="font-size:13px;">${c}</div><div class="amt">${money(v)}</div></div><div class="track"><span class="zero" style="width:${v/maxCat*100}%"></span></div></div>`).join(''):'<div class="empty">Cuando registres gastos, verás aquí en qué se va tu dinero.</div>';
+  // cada renglón lleva el color de su rebanada en la gráfica (la gráfica ya no repite la lista abajo)
+  const palCat=chartPal(),totCat=cats.reduce((a,[,v])=>a+v,0)||1;
+  $('#cat-breakdown').innerHTML=cats.length?cats.map(([c,v],i)=>`<div class="prow"><div class="top"><div class="name" style="font-size:13px;"><span class="cat-dot" style="background:${palCat[i%palCat.length]}"></span>${c}<span class="cat-pct">${Math.round(v/totCat*100)}%</span></div><div class="amt">${money(v)}</div></div><div class="track"><span class="zero" style="width:${v/maxCat*100}%"></span></div></div>`).join(''):'<div class="empty">Cuando registres gastos, verás aquí en qué se va tu dinero.</div>';
 
   // pie chart por categoría
   renderGastosPie(cats);
@@ -1646,8 +1651,8 @@ function renderGastosPie(cats){
   const palette=chartPal();
   const total=cats.reduce((a,[,v])=>a+v,0);
   gastosPie=new Chart(el,{type:'doughnut',
-    data:{labels:cats.map(([c,v])=>`${c} (${Math.round(v/total*100)}%)`),datasets:[{data:cats.map(([,v])=>v),backgroundColor:palette,borderWidth:2,borderColor:cv('--card')}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{family:'DM Mono',size:10},color:cv('--ink'),padding:7,boxWidth:11}}},cutout:'58%'}});
+    data:{labels:cats.map(([c,v])=>`${c} (${Math.round(v/total*100)}%)`),datasets:[{data:cats.map(([,v])=>v),backgroundColor:cats.map((_,i)=>palette[i%palette.length]),borderWidth:2,borderColor:cv('--card')}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.label+': '+money(c.raw)}}},cutout:'55%'}});
 }
 
 // sugerencia de qué hacer con el sobrante (basado en salud financiera)
