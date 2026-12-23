@@ -2897,12 +2897,16 @@ function simularCambios(p){
     const antes=ex?{...ex}:null;
     if(!ex){ex={name:d.name,bal:0,start:0,rate:d.rate||'0%',hot:!!d.hot};copia.debts.push(ex);}
     if(d.bal!=null){ex.bal=r2(+d.bal);if(ex.bal>(ex.start||0))ex.start=ex.bal;}
+    if(d.start!=null)ex.start=Math.max(r2(+d.start),ex.bal);
     if(d.rate!=null)ex.rate=d.rate;
     if(d.hot!=null)ex.hot=!!d.hot;
     if(d.aFavor!=null){if(+d.aFavor>0)ex.aFavor=r2(+d.aFavor);else delete ex.aFavor;}
     mapa[d.name.toLowerCase()]=ex.name;
-    log.deudas.push({pedido:d.name,real:ex.name,nueva:!antes,antes,despues:{...ex}});
+    log.deudas.push({pedido:d.name,real:ex.name,nueva:!antes,antes,despues:{...ex},primero:!!d.primero});
   });
+  // "primero": true la sube al inicio de la lista (en el orden en que vienen en el archivo)
+  const prim=(p.deudas||[]).filter(d=>d.primero).map(d=>copia.debts.find(x=>x.name===mapa[d.name.toLowerCase()]));
+  if(prim.length)copia.debts=[...new Set([...prim,...copia.debts])];
   const nombreTarjeta=n=>{if(!n)return n;const m=mapa[String(n).toLowerCase()];if(m)return m;const r=resolverDeuda(n,copia.debts);return r?r.name:n;};
   // 2b) editar por id: corrige campos de movimientos ya capturados, sin mover saldos de deuda
   //     (los saldos del archivo ya los incluyen); "" o null borra el campo (ej. "tarjeta": "")
@@ -3009,6 +3013,13 @@ function aplicarExtras(p,copia,log){
     });
   }
   // eventos únicos de Fechas (una sola fecha, ej. una cita): por nombre + fecha, no se duplican
+  // quitar: por id, o por nombre (+ fecha si la das); solo si hay exactamente uno
+  ((p.unicos&&p.unicos.quitar)||[]).forEach(b=>{
+    const c=(copia.unicos||[]).filter(u=>b.id!=null?u.id===b.id:igual(u.nom,b.nom)&&(b.fecha==null||u.fecha===b.fecha));
+    const nom=b.nom||'id '+b.id;
+    if(c.length!==1){L('Fechas',(c.length?`Hay ${c.length} eventos "${nom}"`:'No encontré el evento "'+nom+'"')+' para quitar',true);return;}
+    copia.unicos=copia.unicos.filter(u=>u!==c[0]);L('Fechas',`Quitar evento único: ${c[0].nom} · ${c[0].fecha}${c[0].monto?' · '+moneyFecha(c[0].monto):''}`);
+  });
   ((p.unicos&&p.unicos.agregar)||[]).forEach(a=>{
     copia.unicos=copia.unicos||[];
     if(!a.nom||!/^\d{4}-\d{2}-\d{2}$/.test(a.fecha||'')){L('Fechas','Evento único incompleto: '+JSON.stringify(a),true);return;}
@@ -3083,7 +3094,7 @@ function importPreview(){
   h+=log.agregados.length?'<ul>'+log.agregados.map(m=>'<li>'+movTxt(m)+'</li>').join('')+'</ul>':'<div>Ninguno.</div>';
   if(log.repetidos.length)h+=`<div style="color:var(--muted);">${log.repetidos.length} ya estaban registrados y no se duplican.</div>`;
   if(log.deudas.length){
-    h+='<h4>Deudas</h4><ul>'+log.deudas.map(d=>`<li><b>${esc(d.real)}</b>${d.real.toLowerCase()!==d.pedido.toLowerCase()?' (archivo: "'+esc(d.pedido)+'")':''}${d.nueva?' <span class="bad">nueva</span>':''}: ${d.antes?moneyC(d.antes.bal)+' → ':''}<b>${moneyC(d.despues.bal)}</b> · ${esc(d.despues.rate)}${d.antes&&d.antes.rate!==d.despues.rate?' (antes "'+esc(d.antes.rate)+'")':''} · ${d.despues.hot?'cara':'no cara'}${d.despues.aFavor?' · saldo a favor '+moneyC(d.despues.aFavor):''}</li>`).join('')+'</ul>';
+    h+='<h4>Deudas</h4><ul>'+log.deudas.map(d=>`<li><b>${esc(d.real)}</b>${d.real.toLowerCase()!==d.pedido.toLowerCase()?' (archivo: "'+esc(d.pedido)+'")':''}${d.nueva?' <span class="bad">nueva</span>':''}: ${d.antes?moneyC(d.antes.bal)+' → ':''}<b>${moneyC(d.despues.bal)}</b> · ${esc(d.despues.rate)}${d.antes&&d.antes.rate!==d.despues.rate?' (antes "'+esc(d.antes.rate)+'")':''} · ${d.despues.hot?'cara':'no cara'}${d.despues.aFavor?' · saldo a favor '+moneyC(d.despues.aFavor):''}${d.antes&&d.antes.start!==d.despues.start?' · deuda inicial '+moneyC(d.antes.start||0)+' → '+moneyC(d.despues.start):''}${d.primero?' · primera en la lista':''}</li>`).join('')+'</ul>';
   }
   if(log.ajustesQuitados.length)h+='<div>Se quita el saldo inicial puesto a mano en '+log.ajustesQuitados.map(a=>mesLabel(a.mes)+' ('+moneyC(a.valor)+')').join(', ')+' para que arranque con el cierre del mes anterior.</div>';
   ['MSI','Presupuesto','Fechas','Débito real','Nota','Ahorro'].forEach(sec=>{
