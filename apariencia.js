@@ -39,9 +39,9 @@
     '#ap-pop .ap-l{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted,#888);margin:10px 0 6px}' +
     '#ap-pop .ap-seg{display:flex;gap:4px}' +
     '#ap-pop .ap-seg button{flex:1;padding:8px 4px;border:1.5px solid var(--line,#ddd);background:transparent;color:inherit;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}' +
-    '#ap-pop .ap-seg button.on{background:var(--ap-on,#5c5480);color:#fff;border-color:transparent}' +
+    '#ap-pop .ap-seg button.on{background:var(--ap-on,#33596d);color:#fff;border-color:transparent}' +
     '#ap-pop .ap-sw{display:flex;gap:10px;align-items:flex-start;cursor:pointer}' +
-    '#ap-pop .ap-sw input{margin-top:2px;width:18px;height:18px;accent-color:var(--ap-on,#5c5480);flex:none}' +
+    '#ap-pop .ap-sw input{margin-top:2px;width:18px;height:18px;accent-color:var(--ap-on,#33596d);flex:none}' +
     '#ap-pop .ap-sw small{display:block;color:var(--muted,#888);font-size:11.5px;line-height:1.35;margin-top:2px}';
 
   function crear() {
