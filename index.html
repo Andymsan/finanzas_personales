@@ -576,6 +576,9 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
 .pd-f2{display:flex;gap:10px;flex-wrap:wrap;}.pd-f2>div{flex:1 1 130px;min-width:0;}
 .pd-f3{display:flex;gap:16px;align-items:center;margin-top:12px;flex-wrap:wrap;}
 #pe-err{color:var(--danger);font-size:12.5px;margin-top:6px;}
+.pd-av{display:grid;gap:4px;background:color-mix(in srgb,var(--pine) 13%,transparent);border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:13px;animation:fade .3s ease;}
+.pd-av>b{color:var(--pine);}
+.pd-av>span{display:flex;justify-content:space-between;gap:10px;}
 .pd-g{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:var(--violet);padding:14px 0 2px;}
 .pd-ok{text-align:center;color:var(--pine);font-weight:600;padding:16px 0 4px;}
 .pm-o{display:flex;align-items:center;gap:10px;}
@@ -3054,13 +3057,25 @@ function planDif(a,b){   // a contra b, en quincenas aproximadas
 let planSel='',planMes='',planVista='reparte',planOrdena=false,planEdita='';
 const diaMas=(f,n)=>isoDe(new Date(+f.slice(0,4),+f.slice(5,7)-1,+f.slice(8)+n));
 const diaMes=f=>+f.slice(8)+' '+mesCorto(f.slice(0,7)).slice(0,3);
-function planIr(f){planEdita='';planSel=f;planMes=f.slice(0,7);renderPlan();}
+function planIr(f){planEdita='';planAviso='';planSel=f;planMes=f.slice(0,7);renderPlan();}
 function planMeta(f){planIr(f);$('.pn-cal').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}
-function planToca(f){planEdita='';planSel=f;renderPlan();}
+function planToca(f){planEdita='';planAviso='';planSel=f;renderPlan();}
 function planMesIr(d){planMes=mesMas(planMes,d);renderPlan();}
-function planVer(v){planEdita='';planVista=v;renderPlan();}
+function planVer(v){planEdita='';planAviso='';planVista=v;renderPlan();}
 // editar pagos desde Mi plan
-function planEditar(k){planEdita=planEdita===k?'':k;renderPlan();const i=$('#pe-monto');if(i&&planEdita)(planEdita==='nuevo'?$('#pe-nom'):i).focus();}
+function planEditar(k){planAviso='';planEdita=planEdita===k?'':k;renderPlan();const i=$('#pe-monto');if(i&&planEdita)(planEdita==='nuevo'?$('#pe-nom'):i).focus();}
+// después de cada cambio, di qué fechas se movieron
+let planAviso='';
+const planFoto=()=>planCalcular();
+function planCompara(a){
+  const b=planCalcular();if(!a||!b)return;
+  const nom={};[...a.lista,...b.lista].forEach(o=>nom[o.k]=o.nom);
+  const mov=Object.keys(nom).filter(k=>a.fines[k]!==b.fines[k]&&a.lista.some(o=>o.k===k)&&b.lista.some(o=>o.k===k));
+  const t=f=>f?diaMes(f):'no alcanza';
+  const falta=b.filas.find(f=>f.libre<0);
+  planAviso=`<div class="pd-av" role="status"><b><i class="bi bi-arrow-repeat"></i> Listo, todo se reacomodó</b>${mov.length?mov.map(k=>`<span>${escH(nom[k])}<span>${t(a.fines[k])} → <b>${t(b.fines[k])}</b></span></span>`).join(''):'<span>Tus fechas siguen igual.</span>'}${falta?`<span class="pc-s">No alcanza el ${diaMes(falta.fecha)}<span>faltan ${money(-falta.libre)}</span></span>`:''}</div>`;
+  renderPlan();
+}
 function planError(t){const e=$('#pe-err');if(e)e.textContent=t;}
 function planTrasUnico(fecha){
   planEdita='';save();renderFechas();
@@ -3072,23 +3087,24 @@ function planGuardaUnico(id){
   if(!nom)return planError('Ponle un nombre.');
   if(isNaN(monto)||monto<=0)return planError('Escribe el monto, por ejemplo 500.');
   if(!fecha||(fecha<today()&&!(u&&u.fecha===fecha)))return planError('Elige una fecha de hoy en adelante.');
+  const a=planFoto();
   if(u)Object.assign(u,{nom,monto,fecha});
   else S.unicos.push({id:Math.max(Date.now(),...S.unicos.map(x=>x.id||0))+1,nom,fecha,tipo:'otro',monto});
-  planTrasUnico(fecha);
+  planTrasUnico(fecha);planCompara(a);
 }
-function planMueveUnico(id,fecha){const u=S.unicos.find(x=>x.id===id);if(!u)return;u.fecha=fecha;planTrasUnico(fecha);}
+function planMueveUnico(id,fecha){const u=S.unicos.find(x=>x.id===id);if(!u)return;const a=planFoto();u.fecha=fecha;planTrasUnico(fecha);planCompara(a);}
 function planQuitaUnico(id){
   const u=S.unicos.find(x=>x.id===id);if(!u||!confirm(`¿Quitar "${u.nom}" de tu plan y de Fechas?`))return;
-  S.unicos=S.unicos.filter(x=>x!==u);planEdita='';save();renderFechas();renderPlan();
+  const a=planFoto();S.unicos=S.unicos.filter(x=>x!==u);planEdita='';save();renderFechas();renderPlan();planCompara(a);
 }
 function planGuardaMonto(k){
   const v=parseMoney($('#pe-monto').value);if(isNaN(v)||v<0)return planError('Escribe el monto, por ejemplo 500.');
-  S.plan=S.plan||{};S.plan.montos=S.plan.montos||{};(S.plan.montos[planSel]=S.plan.montos[planSel]||{})[k]=v;
-  planEdita='';save();renderPlan();
+  const a=planFoto();S.plan=S.plan||{};S.plan.montos=S.plan.montos||{};(S.plan.montos[planSel]=S.plan.montos[planSel]||{})[k]=v;
+  planEdita='';save();renderPlan();planCompara(a);
 }
 function planMontoSugerido(k){
-  const m=S.plan&&S.plan.montos;if(m&&m[planSel]){delete m[planSel][k];if(!Object.keys(m[planSel]).length)delete m[planSel];}
-  planEdita='';save();renderPlan();
+  const a=planFoto(),m=S.plan&&S.plan.montos;if(m&&m[planSel]){delete m[planSel][k];if(!Object.keys(m[planSel]).length)delete m[planSel];}
+  planEdita='';save();renderPlan();planCompara(a);
 }
 function planForma(k,u,p){
   const cab=u||k==='nuevo',f0=u?u.fecha:planSel<today()?today():planSel;
@@ -3172,6 +3188,7 @@ function renderPlanDet(c,fines,activo,h){
     `<div class="pd-n"><div><small>Entra</small><b class="pc-e">${money(N.entra)}</b></div><div><small>Sale</small><b class="pc-s">${money(N.sale)}</b></div><div><small>${N.falta?'Falta':'Guardas'}</small><b${N.falta?' class="pc-s"':''}>${money(N.falta||N.guarda)}</b></div></div>`+
     `<div class="pd-b" aria-hidden="true">${partes.map(p=>`<span style="--c:var(--${p[2]});flex:${p[1]} 1 0;"></span>`).join('')}</div><div class="pd-l">${partes.map(p=>`<span><i style="--c:var(--${p[2]});"></i>${p[0]} <b>${money(p[1])}</b></span>`).join('')}</div>`+
     (N.falta?aviso('<b>No alcanza.</b> Baja un gasto o mueve un pago.'):'')+
+    planAviso+
     (activo?'':'<button type="button" class="btn btn-ink" style="width:100%;margin-bottom:14px;" onclick="planEmpezar()">Empezar mi plan</button>')+
     `<div class="pd-t"><button type="button" class="${planVista==='reparte'?'on':''}" aria-pressed="${planVista==='reparte'}" onclick="planVer('reparte')">1. Reparte${cuenta(nr,tr)}</button><button type="button" class="${planVista==='paga'?'on':''}" aria-pressed="${planVista==='paga'}" onclick="planVer('paga')">2. Paga${cuenta(np,tp)}</button></div>`+
     (planVista==='paga'?pag:rep)+(esta&&activo&&nr===tr&&np===tp?'<div class="pd-ok"><i class="bi bi-stars"></i> Quincena lista</div>':'');
@@ -3324,7 +3341,7 @@ function addMeta(){
   if(!pedirMeta(m))return;
   (S.metas=S.metas||[]).push(m);save();renderAhorro();
 }
-function editMeta(id){const m=(S.metas||[]).find(x=>x.id===id);if(m&&pedirMeta(m)){save();renderAhorro();renderPlan();}}
+function editMeta(id){const m=(S.metas||[]).find(x=>x.id===id);const a=planCalcular();if(m&&pedirMeta(m)){save();renderAhorro();renderPlan();planCompara(a);}}
 function delMeta(id){
   const m=(S.metas||[]).find(x=>x.id===id);if(!m)return;
   const llevas=ahorradoMeta(id);
