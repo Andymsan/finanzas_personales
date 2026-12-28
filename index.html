@@ -2832,7 +2832,7 @@ function planObjetivos(q){
     out.push({k:'d:'+d.name,nom:d.name,tipo:'deuda',hot:!!d.hot,tasa:d.hot?tasaAnualDeuda(d):0,falta:Math.max(0,r2(d.bal+hecho-nuevas)),hecho:r2(hecho)});
   });
   const ap=id=>r2(suma((S.ahorros||[]).filter(a=>a.date&&a.date>=q&&(id==null?!a.meta:a.meta===id))));
-  (S.metas||[]).forEach(m=>{const h=ap(m.id);out.push({k:'m:'+m.id,id:m.id,nom:m.nom,tipo:'meta',desde:m.desde,falta:Math.max(0,r2(m.meta-ahorradoMeta(m.id)+h)),hecho:h});});
+  (S.metas||[]).forEach(m=>{const h=ap(m.id);out.push({k:'m:'+m.id,id:m.id,nom:m.nom,tipo:'meta',desde:m.desde,parejo:!!(m.parejo&&m.fecha),fecha:m.fecha,falta:Math.max(0,r2(m.meta-ahorradoMeta(m.id)+h)),hecho:h});});
   if(S.goal>0){const h=ap(null);out.push({k:'fondo',nom:S.goalNombre||'Fondo de emergencia',tipo:'fondo',falta:Math.max(0,r2(S.goal-fondoAhorrado()+h)),hecho:h});}
   return out;
 }
@@ -2888,10 +2888,12 @@ function planCalcular(y){
       f.pagos.push({k:o.k,nom:o.nom,tipo:o.tipo,id:o.id,monto:v,fin,hecho:o.hecho,mio});
     };
     objs.filter(o=>fijo[o.k]!=null).forEach(o=>pon(o,fijo[o.k],true));
-    objs.filter(o=>fijo[o.k]==null).forEach(o=>pon(o,Infinity,false));
+    // ahorro parejo: lo que falta se divide entre las quincenas que quedan antes de su fecha, a la par de lo demás; espera si aún falta deuda cara o el fondo que va antes
+    objs.filter((o,n)=>o.parejo&&fijo[o.k]==null&&p.fecha<o.fecha&&!objs.some((x,j)=>x.falta>0&&(x.hot||(x.tipo==='fondo'&&j<n)))).forEach(o=>pon(o,Math.ceil(o.falta/ps.filter(x=>x.fecha>=p.fecha&&x.fecha<o.fecha).length*100)/100,false));
+    objs.filter(o=>!o.parejo&&fijo[o.k]==null).forEach(o=>pon(o,Infinity,false));
     f.pagos.sort((a,b)=>objs.findIndex(o=>o.k===a.k)-objs.findIndex(o=>o.k===b.k));
     arrastre=Math.min(0,l);f.sobra=Math.max(0,l);filas.push(f);
-    if(objs.every(o=>o.falta<=0)&&arrastre===0&&!(S.unicos||[]).some(u=>u.fecha&&u.monto&&u.fecha>=sig))break;
+    if(objs.every(o=>o.falta<=0||(o.parejo&&sig>=o.fecha))&&arrastre===0&&!(S.unicos||[]).some(u=>u.fecha&&u.monto&&u.fecha>=sig))break;
     cobra(diasEntre(p.fecha,sig));
   }
   return {q,actual,filas,fines,lista,interes:r2(interes),trae};
@@ -3211,9 +3213,10 @@ function renderPlan(){
   const base=activo&&S.plan.meta||{},ys=Object.keys(planYsi).length?planCalcular(planYsi):null;
   const cuando=(r,k)=>r.fines[k]?fechaPlan(r.fines[k]):'<span style="color:var(--danger);">no alcanza</span>';
   const mt=o=>((S.metas||[]).find(m=>m.id===o.id)||{}).fecha;
+  const parejoTxt=o=>{const f=c.filas.find(z=>z.pagos.some(x=>x.k===o.k));return f?' · '+money(f.pagos.find(x=>x.k===o.k).monto)+' por quincena':'';};
   $('#plan-fechas').innerHTML=c.lista.length?c.lista.map((o,i)=>{
     const listo=c.actual&&o.falta-(o.hecho||0)<=0.5,dif=base[o.k]&&c.fines[o.k]&&Math.round(diasEntre(base[o.k],c.fines[o.k])/15.2);
-    return `<div class="pm-o"><button type="button" class="pm-b" ${c.fines[o.k]?`onclick="planMeta('${c.fines[o.k]}')"`:'disabled'}><i class="bi bi-${listo?'check-circle-fill':'flag'}"></i><span>${escH(o.nom)}<span class="pl-ps" style="display:block;">${listo?'listo':money(o.falta-(c.actual?o.hecho||0:0))}${o.tipo==='meta'&&mt(o)?' · para el '+(mt(o)>mesMas(mesHoy(),12)?fechaPlan(mt(o)):diaMes(mt(o))):''}</span></span><span class="pl-f">${cuando(c,o.k)}${dif?`<span class="pl-ps" style="display:block;">${planDif(c.fines[o.k],base[o.k])}</span>`:''}</span></button>${o.tipo==='meta'&&!planOrdena?`<button type="button" class="pl-x" style="font-size:13px;" aria-label="Editar ${escH(o.nom)}" onclick="editMeta(${o.id})"><i class="bi bi-pencil"></i></button>`:''}${planOrdena?`<span class="pl-ud"><button type="button" aria-label="Subir" onclick="planMover(${i},-1)" ${i?'':'disabled'}>▲</button><button type="button" aria-label="Bajar" onclick="planMover(${i},1)" ${i<c.lista.length-1?'':'disabled'}>▼</button></span>`:''}</div>`;}).join('')+
+    return `<div class="pm-o"><button type="button" class="pm-b" ${c.fines[o.k]?`onclick="planMeta('${c.fines[o.k]}')"`:'disabled'}><i class="bi bi-${listo?'check-circle-fill':'flag'}"></i><span>${escH(o.nom)}<span class="pl-ps" style="display:block;">${listo?'listo':money(o.falta-(c.actual?o.hecho||0:0))}${o.tipo==='meta'&&mt(o)?' · para el '+(mt(o)>mesMas(mesHoy(),12)?fechaPlan(mt(o)):diaMes(mt(o)))+(o.parejo?parejoTxt(o):''):''}</span></span><span class="pl-f">${cuando(c,o.k)}${dif?`<span class="pl-ps" style="display:block;">${planDif(c.fines[o.k],base[o.k])}</span>`:''}</span></button>${o.tipo==='meta'&&!planOrdena?`<button type="button" class="pl-x" style="font-size:13px;" aria-label="Editar ${escH(o.nom)}" onclick="editMeta(${o.id})"><i class="bi bi-pencil"></i></button>`:''}${planOrdena?`<span class="pl-ud"><button type="button" aria-label="Subir" onclick="planMover(${i},-1)" ${i?'':'disabled'}>▲</button><button type="button" aria-label="Bajar" onclick="planMover(${i},1)" ${i<c.lista.length-1?'':'disabled'}>▼</button></span>`:''}</div>`;}).join('')+
     `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="pl-a" onclick="planOrdena=!planOrdena;renderPlan()">${planOrdena?'listo':'cambiar orden'}</button>${planOrdena?'<button type="button" class="pl-a" onclick="planOrdenSugerido()">orden sugerido</button>'+(activo?'<button type="button" class="pl-a" onclick="planNuevaBase()">comparar desde hoy</button>':''):''}</div>`
     :'<div class="pd-ok">Sin deudas ni metas pendientes</div>';
   // ¿y si…?
@@ -3888,8 +3891,8 @@ function aplicarExtras(p,copia,log){
     let m=copia.metas.find(x=>igual(x.nom,a.nom));
     const nueva=!m;
     if(!m){m={id:Math.max(0,...copia.metas.map(x=>x.id||0))+1,nom:a.nom};copia.metas.push(m);}
-    copiarCampos(m,a,['meta','fecha','desde']);
-    L('Ahorro',`${nueva?'Nueva meta':'Meta'}: ${m.nom} · ${money(m.meta)}${m.fecha?' para el '+m.fecha:''}${m.desde?' · se junta desde '+mesCorto(m.desde):''}`);
+    copiarCampos(m,a,['meta','fecha','desde','parejo']);
+    L('Ahorro',`${nueva?'Nueva meta':'Meta'}: ${m.nom} · ${money(m.meta)}${m.fecha?' para el '+m.fecha:''}${m.desde?' · se junta desde '+mesCorto(m.desde):''}${m.parejo?' · parejo cada quincena':''}`);
   });
   // orden de Mi plan: los nombres de la lista quedan al final, en ese orden; lo demás no se mueve
   if(Array.isArray(p.orden)&&copia.plan&&copia.plan.orden){
