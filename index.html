@@ -651,6 +651,10 @@ button.ph-r{font-family:var(--fm);}
           <option value="18">18 meses</option><option value="24">24 meses</option>
         </select>
       </div>
+      <div id="g-costo-wrap" style="display:none;">
+        <div class="reg-row"><input id="g-costo" type="text" inputmode="decimal" autocomplete="off" placeholder="Comisión que te cobraron (opcional)" style="width:100%;"></div>
+        <div class="tip" id="g-costo-est" style="border-left-color:var(--danger);margin:0 0 10px;"></div>
+      </div>
       <div class="reg-row">
         <input id="g-desc" placeholder="Detalle (opcional)">
         <input id="g-fecha" type="date">
@@ -673,6 +677,7 @@ button.ph-r{font-family:var(--fm);}
         <div class="hstat" style="min-width:96px;"><div class="n" style="font-family:var(--fm);font-size:19px;" id="flow-net">$0</div><div class="l" style="color:var(--muted);white-space:nowrap;">Balance <button onclick="ajustarSaldoReal()" title="Ajuste de saldo: escribe cuánto tienes realmente en tu débito y la app crea la diferencia" style="background:none;border:none;cursor:pointer;color:var(--pine);font-size:11px;padding:0 2px;"><i class="bi bi-sliders"></i> ajustar</button> <button onclick="revisarDif()" title="Buscar de dónde sale la diferencia entre tu débito real y el balance" style="background:none;border:none;cursor:pointer;color:var(--violet);font-size:11px;padding:0 2px;"><i class="bi bi-search"></i> ¿no cuadra?</button></div></div>
       </div>
       <div id="flow-real" style="display:none;margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:var(--s2);font-size:12.5px;line-height:1.5;"></div>
+      <div id="dia-quincena" style="display:none;margin:0 0 14px;padding:12px 14px;border-radius:10px;background:var(--s2);font-size:12.5px;line-height:1.5;"></div>
       <div id="flow-bar-wrap" style="display:none;">
         <div style="font-family:var(--fm);font-size:9px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px;">Reparto de lo que salió</div>
         <div style="height:26px;border-radius:8px;overflow:hidden;display:flex;background:var(--s3);" id="flow-bar"></div>
@@ -860,6 +865,7 @@ button.ph-r{font-family:var(--fm);}
     <div class="card">
       <h2><i class="bi bi-credit-card"></i> Compras a meses sin intereses · 0% — no adelantar</h2>
       <div class="tip" style="margin-top:0;margin-bottom:16px;">Estas compras no cobran interés. Paga solo su mensualidad; conforme terminan, ese dinero se libera. Los saldos se conectan con tu pestaña de Deudas — ahí ves tarjeta + MSI sumados por banco.</div>
+      <div id="msi-tope" style="margin-bottom:16px;"></div>
       <div id="msi-groups"></div>
       <div style="margin-top:10px;"><button type="button" onclick="addMsi()" style="font-family:var(--fm);font-size:11px;color:var(--pine);background:none;border:1px dashed var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;">+ agregar compra a MSI</button></div>
     </div>
@@ -1432,6 +1438,24 @@ function onTipoChange(){
     if(esGasto&&prev&&S.debts.some(d=>d.name===prev))$('#g-pago').value=prev;
   }
   onPagoChange();
+  renderCostoDisp();
+}
+// disposición: cuánto cuesta de verdad (intereses estimados con la tasa de la tarjeta + 16% de IVA)
+function interesDisp(d,amt,dias){return amt*tasaAnualDeuda(d)/100/360*dias*1.16;}
+function renderCostoDisp(){
+  const w=$('#g-costo-wrap');if(!w)return;
+  const ver=$('#g-tipo').value==='disposicion'&&S.debts.length>0;
+  w.style.display=ver?'block':'none';
+  if(!ver){$('#g-costo').value='';return;}
+  const d=findDebtByCat($('#g-cat').value),v=parseMoney($('#g-amt').value),amt=v>0?v:0;
+  const com=parseMoney($('#g-costo').value),comision=com>0?com:0;
+  let h='<b>Arriba escribe solo el efectivo que recibiste.</b> La comisión va aparte: sube tu deuda, pero no cuenta como dinero que entró.';
+  if(d&&!(tasaAnualDeuda(d)>0))h+='<br>No tengo la tasa de esta tarjeta; agrégala en Deudas para calcular los intereses.';
+  else if(d&&amt){
+    const f=n=>moneyC(r2(interesDisp(d,amt,n)+comision));
+    h+=`<br>Costo aproximado${comision?' con la comisión':', sin contar la comisión'}: <b style="color:var(--danger);">${f(30)}</b> si la pagas en 30 días · <b style="color:var(--danger);">${f(90)}</b> si tardas 90. Los intereses empiezan desde el primer día.`;
+  }
+  $('#g-costo-est').innerHTML=h;
 }
 // compra con una tarjeta MSI: aparece la pregunta de a cuántos meses
 function esPagoMsi(){
@@ -1494,6 +1518,7 @@ function poblarMeses(){
 
 function renderGastos(){
   poblarMeses();
+  renderDiaQuincena();
   const mesActivo=$('#mes-sel')?$('#mes-sel').value:today().slice(0,7);
   const movsMes=S.movs.filter(m=>mesKey(m.date)===mesActivo);
   const esMesActual=mesActivo===today().slice(0,7);
@@ -1764,6 +1789,42 @@ function renderGastosPie(cats){
 }
 
 // sugerencia de qué hacer con el sobrante (basado en salud financiera)
+// ── cuánto te queda por día hasta que entre tu próximo ingreso (según Fechas) ──
+const isoDe=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function eventosEntre(desde,hasta){
+  const out=[],[y,m]=desde.split('-').map(Number);
+  for(let i=0;i<=2;i++){
+    const mes=isoDe(new Date(y,m-1+i,1)).slice(0,7),{ev}=eventosDelMes(mes);
+    Object.keys(ev).forEach(d=>ev[d].forEach(e=>out.push({...e,fecha:mes+'-'+String(d).padStart(2,'0')})));
+  }
+  return out.filter(e=>e.fecha>desde&&(!hasta||e.fecha<hasta)).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+}
+// si el ingreso cae en fin de semana, se adelanta al viernes
+function proximoIngreso(hoy){
+  return eventosEntre(isoDe(new Date(+hoy.slice(0,4),+hoy.slice(5,7)-1,1-1))).filter(e=>e.tipo==='ingreso').map(e=>{
+    const [y,m,d]=e.fecha.split('-').map(Number),w=new Date(y,m-1,d).getDay();
+    return isoDe(new Date(y,m-1,d-(w===6?1:w===0?2:0)));
+  }).filter(f=>f>hoy).sort()[0]||null;
+}
+function renderDiaQuincena(){
+  const box=$('#dia-quincena');if(!box)return;
+  const hoy=today(),sel=$('#mes-sel');
+  if(sel&&sel.value&&sel.value!==hoy.slice(0,7)){box.style.display='none';return;}
+  box.style.display='block';
+  const prox=proximoIngreso(hoy);
+  if(!prox){box.innerHTML='Agrega tu día de pago en <b>Fechas</b> (tipo ingreso) para ver cuánto puedes gastar por día.';return;}
+  const dias=Math.round((Date.UTC(+prox.slice(0,4),+prox.slice(5,7)-1,+prox.slice(8))-Date.UTC(+hoy.slice(0,4),+hoy.slice(5,7)-1,+hoy.slice(8)))/864e5);
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const f8=f=>f.slice(8)+'/'+f.slice(5,7),bal=balanceAl(hoy),dia=Math.max(0,bal/dias);
+  // pagos marcados en Fechas que no van a una tarjeta
+  const pend=eventosEntre(hoy,prox).filter(e=>e.tipo!=='ingreso'&&e.monto&&!e.tarjeta),tot=pend.reduce((a,e)=>a+e.monto,0);
+  let h=`<span style="font-family:var(--fm);font-size:22px;color:${bal>0?'var(--pine)':'var(--danger)'};">${money(dia)}</span> <b>por día</b><br><span style="color:var(--muted);">Tienes ${moneyC(bal)} para ${dias} ${dias===1?'día':'días'}; tu próximo ingreso entra el ${f8(prox)}.</span>`;
+  if(tot>0){
+    const queda=bal-tot;
+    h+=`<br>Antes de esa fecha tienes marcado: ${pend.map(e=>esc(e.nom)+' '+money(e.monto)+' ('+f8(e.fecha)+')').join(' · ')}. ${queda>=0?'Si sale de este dinero, te quedan <b>'+money(queda/dias)+' por día</b>.':'<b style="color:var(--danger);">Si sale de este dinero, te faltan '+money(-queda)+'.</b>'}`;
+  }
+  box.innerHTML=h;
+}
 function renderSobrante(inMonth,outMonth,anterior){
   const box=document.getElementById('sobrante-box');
   if(!box)return;
@@ -1811,7 +1872,8 @@ function bancoMsi(tarjeta){
 function registerMov(tipo,cat,desc,amt,fecha,motivo,tarjeta,meses){
   if(!amt||amt<=0)return;
   amt=r2(amt);
-  const mov={id:Date.now(),date:fecha||today(),tipo,cat,desc,amt};
+  let id=Date.now();while(S.movs.some(m=>m.id===id))id++; // dos registros seguidos no comparten id
+  const mov={id,date:fecha||today(),tipo,cat,desc,amt};
   if(motivo&&tipo==='hormiga')mov.motivo=motivo;
   // compra con tarjeta de crédito: queda registrada en su categoría, pero sube la deuda en vez de salir del débito
   if(tarjeta&&(tipo==='hormiga'||tipo==='fijo'||tipo==='ocio')&&findDebtByCat(tarjeta))mov.tarjeta=tarjeta;
@@ -1849,8 +1911,18 @@ function addMov(){
     meses=parseInt($('#g-meses').value,10);
     if(isNaN(meses)||meses<2){alert('Elige a cuántos meses fue la compra con '+pago+' para agregarla también a la pestaña MSI.');$('#g-meses').focus();return;}
   }
+  if(meses&&!cabeEnTopeMsi(r2(amt/meses),meses))return;
+  let comision=0;
+  if(tipo==='disposicion'&&$('#g-costo').value.trim()){
+    comision=parseMoney($('#g-costo').value);
+    if(isNaN(comision)||comision<0){alert('No reconozco la comisión. Escribe solo números, por ejemplo 35.');return;}
+  }
   registerMov(tipo,cat,$('#g-desc').value.trim(),amt,fecha,$('#g-motivo').value,pago,meses);
+  // la comisión es un gasto con la tarjeta: sube la deuda sin sumar a tu efectivo
+  if(comision>0)registerMov('fijo','Intereses','Comisión de disposición '+cat,comision,fecha,'',cat);
+  $('#g-costo').value='';
   $('#g-amt').value='';$('#g-desc').value='';$('#g-fecha').value=today();$('#g-motivo').value='';$('#g-meses').value='';
+  renderCostoDisp();
 }
 // ajuste de saldo: escribes cuánto tienes de verdad en tu débito y la app crea el movimiento de diferencia
 function ajustarSaldoReal(){
@@ -2016,6 +2088,8 @@ function delMov(id){
   save();renderGastos();
 }
 $('#g-amt').addEventListener('keydown',e=>{if(e.key==='Enter')addMov();});
+['#g-amt','#g-costo'].forEach(s=>$(s).addEventListener('input',renderCostoDisp));
+$('#g-cat').addEventListener('change',renderCostoDisp);
 $('#s-budget').onchange=e=>{if(e.target.readOnly)return;const v=parseMoney(e.target.value);S.budget=isNaN(v)?3000:v;e.target.value=S.budget;save();renderGastos();};
 $('#s-days').onchange=e=>{S.days=parseFloat(e.target.value)||30;save();renderGastos();};
 
@@ -2231,6 +2305,7 @@ function renderCalendario(){
 }
 function calElegir(iso){calSel=calSel===iso?null:iso;renderCalendario();}
 function renderFechas(){
+  renderDiaQuincena();
   renderRevisar();
   renderCalendario();
   const hoy=new Date().getDate();
@@ -2562,7 +2637,43 @@ function updDebt(){
   $('#d-val').value='';save();renderDeudas();
 }
 
+// ── freno de MSI: cuánto pagarías en cada corte y tu tope mensual ──
+// tope: el que tú pongas; si no, 10% de tu ingreso mensual redondeado a $500
+function msiTope(){return S.msiTope>0?S.msiTope:Math.round((S.ingreso||0)*0.1/500)*500;}
+// suma por corte (0 = el próximo); extra = compra que todavía no agregas
+function msiProyeccion(extra){
+  const l=S.msi.concat(extra||[]).map(m=>({monto:m.monto,quedan:m.totales-m.pagadas})).filter(m=>m.quedan>0);
+  const n=Math.max(0,...l.map(m=>m.quedan));
+  return Array.from({length:n},(_,i)=>r2(l.reduce((a,m)=>a+(m.quedan>i?m.monto:0),0)));
+}
+function cabeEnTopeMsi(monto,meses){
+  const tope=msiTope();if(!(tope>0))return true;
+  const p=msiProyeccion([{monto,pagadas:0,totales:meses}]).slice(0,meses);
+  const pasan=p.filter(x=>x>tope).length;
+  if(!pasan)return true;
+  const libre=msiProyeccion().findIndex(x=>x+monto<=tope);
+  return confirm('ALTO: esta compra rebasa tu tope de MSI.\n\nTu tope: '+money(tope)+' al mes\nCon esta compra pagarías hasta '+money(Math.max(...p))+' en un mes.\nTe pasas en '+pasan+(pasan===1?' corte.':' cortes.')+(libre>0?'\nCabría si la haces dentro de '+libre+(libre===1?' corte.':' cortes.'):'')+'\n\n¿Agregarla de todos modos?');
+}
+function editarTopeMsi(){
+  const raw=prompt('¿Cuánto quieres pagar como máximo de MSI al mes?\nDéjalo vacío para usar 10% de tu ingreso.',msiTope()||'');
+  if(raw===null)return;
+  if(raw.trim()===''){delete S.msiTope;}
+  else{const v=parseMoney(raw);if(isNaN(v)||v<=0){alert('No reconozco ese monto. Escribe solo números, por ejemplo 3000.');return;}S.msiTope=v;}
+  save();renderMSI();
+}
+function renderTopeMsi(){
+  const box=$('#msi-tope');if(!box)return;
+  const p=msiProyeccion(),tope=msiTope();
+  const btn='<button type="button" onclick="editarTopeMsi()" style="background:none;border:none;color:var(--violet);cursor:pointer;font:inherit;text-decoration:underline;padding:0;">cambiar tope</button>';
+  if(!p.length){box.innerHTML=tope?`<div class="tip">Tu tope de MSI es ${money(tope)} al mes · ${btn}</div>`:'';return;}
+  const max=Math.max(tope,...p),pasan=tope?p.filter(x=>x>tope).length:0;
+  const baja=p.findIndex(x=>x<=tope);
+  const txt=!tope?'Pon un tope para que la app te avise antes de pasarte.':pasan?`<b style="color:var(--danger);">Te pasas de tu tope en ${pasan} ${pasan===1?'corte':'cortes'}.</b> Nada nuevo a meses ${baja>0?'hasta el corte '+(baja+1):'por ahora'}.`:`Vas dentro de tu tope: te caben ${money(tope-p[0])} más al mes.`;
+  box.innerHTML=`<div class="tip" style="margin-bottom:12px;">${txt} Tope: ${tope?money(tope)+' al mes':'sin definir'} · ${btn}</div>`+
+    p.slice(0,12).map((x,i)=>`<div style="display:flex;align-items:center;gap:10px;font-family:var(--fm);font-size:11px;margin-bottom:5px;"><span style="width:92px;color:var(--muted);">${i?'corte '+(i+1):'próximo corte'}</span><span style="flex:1;height:9px;border-radius:5px;background:var(--s3);overflow:hidden;"><span style="display:block;height:100%;width:${max?x/max*100:0}%;background:${tope&&x>tope?'var(--danger)':'var(--pine)'};"></span></span><span style="width:64px;text-align:right;">${money(x)}</span></div>`).join('');
+}
 function renderMSI(){
+  renderTopeMsi();
   const bancos=msiBancos();
   $('#msi-groups').innerHTML=bancos.length?bancos.map(banco=>{
     const items=S.msi.filter(m=>m.banco===banco);
@@ -2583,6 +2694,7 @@ function addMsi(){
   const totales=parseInt(prompt('¿A cuántos meses?','12'),10);
   if(isNaN(totales)||totales<=0){alert('Escribe un número de meses válido.');return;}
   const pagadas=parseInt(prompt('¿Cuántas mensualidades ya pagaste?','0'),10)||0;
+  if(!cabeEnTopeMsi(monto,totales-pagadas))return;
   const nextId=Math.max(0,...S.msi.map(m=>m.id))+1;
   S.msi.push({id:nextId,banco,nombre,monto,pagadas,totales});
   save();renderMSI();renderBudget();renderDeudas();
