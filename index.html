@@ -540,6 +540,9 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
 .pc-r button.on{border-color:var(--pine);}
 .pc-r b{font-weight:600;font-size:13.5px;letter-spacing:-.02em;}
 .pc-r small{display:block;font-size:10.5px;line-height:1.3;color:var(--ml);}
+.pc-md{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:14px;background:color-mix(in srgb,var(--gold) 20%,transparent);font-size:13.5px;}
+.pc-md small{font-size:11.5px;}
+.pc-m{color:var(--goldd);}.pc-d .pc-m{font-size:13px;}.pc-md .pc-m{font-size:19px;}
 .pc-l{display:flex;gap:16px;justify-content:center;margin-top:12px;font-size:11.5px;color:var(--ml);}
 .pd-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0;}
 .pd-n>div{background:var(--bg);border-radius:14px;padding:11px 6px;text-align:center;}
@@ -3100,8 +3103,9 @@ function planNumeros(f){
   const pagos=r2(s(f.gastos)+s(f.pagos.filter(p=>p.tipo==='deuda'))),guarda=r2(s(f.pagos.filter(p=>p.tipo!=='deuda'))+f.sobra),falto=Math.max(0,-antes);
   return {entra:r2(f.entra+f.otros+Math.max(0,antes)),sale:r2(f.vida+f.msi+pagos+falto),guarda,falta:Math.max(0,-f.libre),pagos,falto};
 }
+const planIcono=n=>/mudan|depa|casa|renta|hogar/i.test(n)?'house-heart-fill':/viaj|vuelo|playa/i.test(n)?'airplane-fill':'star-fill';
 function renderPlanCal(c,fines){
-  const F=c.filas,ini=F[0].fecha.slice(0,7),ult=fines[fines.length-1].slice(0,7);
+  const F=c.filas,ini=F[0].fecha.slice(0,7),MD=(S.metas||[]).filter(m=>m.fecha&&m.fecha>=today()),ult=[fines[fines.length-1],...MD.map(m=>m.fecha)].sort().pop().slice(0,7);
   const primero=[ini,...(S.unicos||[]).filter(u=>u.fecha>=today()).map(u=>u.fecha.slice(0,7))].sort()[0];
   if(planMes<primero)planMes=primero;if(planMes>ult)planMes=ult;
   const [y,m]=planMes.split('-').map(Number),n=new Date(y,m,0).getDate(),hueco=(new Date(y,m-1,1).getDay()+6)%7,hoy=today();
@@ -3111,12 +3115,12 @@ function renderPlanCal(c,fines){
   for(let d=1;d<=n;d++){
     const f=planMes+'-'+String(d).padStart(2,'0'),i=F.findIndex((q,k)=>f>=q.fecha&&f<=fines[k]),q=F[i],paga=q&&q.fecha===f,col=(hueco+d-1)%7;
     const un=(S.unicos||[]).filter(u=>u.fecha===f&&u.monto&&f>=hoy),mas=r2((paga?q.entra:0)+un.filter(u=>u.tipo==='ingreso').reduce((a,u)=>a+u.monto,0)),menos=r2(un.filter(u=>u.tipo!=='ingreso').reduce((a,u)=>a+u.monto,0));
-    const meta=paga&&q.pagos.some(p=>p.fin);if(meta)bandera=true;
+    const dm=MD.find(m=>m.fecha===f),meta=paga&&q.pagos.some(p=>p.fin);if(meta)bandera=true;
     const cl='pc-d'+(q?' q':'')+(q&&q.fecha===planSel?' on':'')+(paga?' paga':'')+(f===hoy?' hoy':'')+(q&&(paga||col===0||d===1)?' ini':'')+(q&&(f===fines[i]||col===6||d===n)?' fin':'');
-    const dentro=`<span>${d}</span>${mas?`<small class="pc-e">+${money(mas).slice(1)}</small>`:''}${menos?`<small class="pc-s">−${money(menos).slice(1)}</small>`:''}${meta?'<i class="bi bi-flag-fill"></i>':''}`;
+    const dentro=`<span>${d}</span>${mas?`<small class="pc-e">+${money(mas).slice(1)}</small>`:''}${menos?`<small class="pc-s">−${money(menos).slice(1)}</small>`:''}${meta?'<i class="bi bi-flag-fill"></i>':''}${dm?`<i class="bi bi-${planIcono(dm.nom)} pc-m"></i>`:''}`;
     x+=q?`<button type="button" class="${cl}" onclick="planToca('${q.fecha}')" ${paga?`aria-label="${diaMes(f)}: entra ${money(mas)}"`:`tabindex="-1" aria-label="${diaMes(f)}"`}>${dentro}</button>`:`<div class="${cl}">${dentro}</div>`;
   }
-  $('#plan-cal').innerHTML=x+`</div><div class="pc-r">${F.filter(q=>q.fecha.slice(0,7)===planMes).map(q=>{const N=planNumeros(q);return `<button type="button" class="${q.fecha===planSel?'on':''}" onclick="planToca('${q.fecha}')"><b>${diaMes(q.fecha)}</b><span><small>entra</small><b class="pc-e">${money(N.entra)}</b></span><span><small>sale</small><b class="pc-s">${money(N.sale)}</b></span><span><small>${N.falta?'falta':'guardas'}</small><b${N.falta?' class="pc-s"':''}>${money(N.falta||N.guarda)}</b></span></button>`;}).join('')}</div>${bandera?'<div class="pc-l"><span><i class="bi bi-flag-fill" style="color:var(--goldd);font-size:10px;"></i> terminas una meta</span></div>':''}`;
+  $('#plan-cal').innerHTML=x+`</div><div class="pc-r">${F.filter(q=>q.fecha.slice(0,7)===planMes).map(q=>{const N=planNumeros(q);return `<button type="button" class="${q.fecha===planSel?'on':''}" onclick="planToca('${q.fecha}')"><b>${diaMes(q.fecha)}</b><span><small>entra</small><b class="pc-e">${money(N.entra)}</b></span><span><small>sale</small><b class="pc-s">${money(N.sale)}</b></span><span><small>${N.falta?'falta':'guardas'}</small><b${N.falta?' class="pc-s"':''}>${money(N.falta||N.guarda)}</b></span></button>`;}).join('')}${MD.filter(m=>m.fecha.slice(0,7)===planMes).map(m=>{const fin=c.fines['m:'+m.id],falta=c.lista.some(o=>o.k==='m:'+m.id),tarde=falta&&(!fin||fin>m.fecha);return `<div class="pc-md"><i class="bi bi-${planIcono(m.nom)} pc-m"></i><span><b>${diaMes(m.fecha)}</b> ${escH(m.nom)}<small${tarde?' class="pc-s"':''}>${!falta?'lista: '+money(m.meta):!fin?'no se completa':tarde?'se completa después: '+diaMes(fin):money(m.meta)+' listos desde el '+diaMes(fin)}</small></span></div>`;}).join('')}</div>${bandera?'<div class="pc-l"><span><i class="bi bi-flag-fill" style="color:var(--goldd);font-size:10px;"></i> terminas una meta</span></div>':''}`;
 }
 function renderPlanDet(c,fines,activo,h){
   const box=$('#plan-q');
@@ -3186,9 +3190,10 @@ function renderPlan(){
   // metas: tócalas para ir a su quincena
   const base=activo&&S.plan.meta||{},ys=Object.keys(planYsi).length?planCalcular(planYsi):null;
   const cuando=(r,k)=>r.fines[k]?fechaPlan(r.fines[k]):'<span style="color:var(--danger);">no alcanza</span>';
+  const mt=o=>((S.metas||[]).find(m=>m.id===o.id)||{}).fecha;
   $('#plan-fechas').innerHTML=c.lista.length?c.lista.map((o,i)=>{
     const listo=c.actual&&o.falta-(o.hecho||0)<=0.5,dif=base[o.k]&&c.fines[o.k]&&Math.round(diasEntre(base[o.k],c.fines[o.k])/15.2);
-    return `<div class="pm-o"><button type="button" class="pm-b" ${c.fines[o.k]?`onclick="planMeta('${c.fines[o.k]}')"`:'disabled'}><i class="bi bi-${listo?'check-circle-fill':'flag'}"></i><span>${escH(o.nom)}<span class="pl-ps" style="display:block;">${listo?'listo':money(o.falta-(c.actual?o.hecho||0:0))}</span></span><span class="pl-f">${cuando(c,o.k)}${dif?`<span class="pl-ps" style="display:block;">${planDif(c.fines[o.k],base[o.k])}</span>`:''}</span></button>${planOrdena?`<span class="pl-ud"><button type="button" aria-label="Subir" onclick="planMover(${i},-1)" ${i?'':'disabled'}>▲</button><button type="button" aria-label="Bajar" onclick="planMover(${i},1)" ${i<c.lista.length-1?'':'disabled'}>▼</button></span>`:''}</div>`;}).join('')+
+    return `<div class="pm-o"><button type="button" class="pm-b" ${c.fines[o.k]?`onclick="planMeta('${c.fines[o.k]}')"`:'disabled'}><i class="bi bi-${listo?'check-circle-fill':'flag'}"></i><span>${escH(o.nom)}<span class="pl-ps" style="display:block;">${listo?'listo':money(o.falta-(c.actual?o.hecho||0:0))}${o.tipo==='meta'&&mt(o)?' · para el '+diaMes(mt(o)):''}</span></span><span class="pl-f">${cuando(c,o.k)}${dif?`<span class="pl-ps" style="display:block;">${planDif(c.fines[o.k],base[o.k])}</span>`:''}</span></button>${o.tipo==='meta'&&!planOrdena?`<button type="button" class="pl-x" style="font-size:13px;" aria-label="Editar ${escH(o.nom)}" onclick="editMeta(${o.id})"><i class="bi bi-pencil"></i></button>`:''}${planOrdena?`<span class="pl-ud"><button type="button" aria-label="Subir" onclick="planMover(${i},-1)" ${i?'':'disabled'}>▲</button><button type="button" aria-label="Bajar" onclick="planMover(${i},1)" ${i<c.lista.length-1?'':'disabled'}>▼</button></span>`:''}</div>`;}).join('')+
     `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="pl-a" onclick="planOrdena=!planOrdena;renderPlan()">${planOrdena?'listo':'cambiar orden'}</button>${planOrdena?'<button type="button" class="pl-a" onclick="planOrdenSugerido()">orden sugerido</button>'+(activo?'<button type="button" class="pl-a" onclick="planNuevaBase()">comparar desde hoy</button>':''):''}</div>`
     :'<div class="pd-ok">Sin deudas ni metas pendientes</div>';
   // ¿y si…?
@@ -3319,7 +3324,7 @@ function addMeta(){
   if(!pedirMeta(m))return;
   (S.metas=S.metas||[]).push(m);save();renderAhorro();
 }
-function editMeta(id){const m=(S.metas||[]).find(x=>x.id===id);if(m&&pedirMeta(m)){save();renderAhorro();}}
+function editMeta(id){const m=(S.metas||[]).find(x=>x.id===id);if(m&&pedirMeta(m)){save();renderAhorro();renderPlan();}}
 function delMeta(id){
   const m=(S.metas||[]).find(x=>x.id===id);if(!m)return;
   const llevas=ahorradoMeta(id);
