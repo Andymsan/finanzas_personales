@@ -1099,13 +1099,104 @@ function save(){
   const uid=currentUid;
   saveTimer=setTimeout(()=>flushSave(uid),700);
 }
+// ── guardado seguro entre dispositivos ──
+// nubeBase = cómo estaban tus datos en la nube la última vez que esta pestaña los leyó o guardó.
+// Antes de guardar se compara con la nube: si otro dispositivo guardó algo más nuevo, NO se encima.
+let nubeBase=null,nubeIntento=null,guardando=null,nubeRevisada=0;
+// texto con las llaves en orden, para comparar sin que importe cómo las acomode Firestore
+function canon(o){
+  return JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((r,q)=>{r[q]=v[q];return r;},{}):v);
+}
+// devuelve 'ok', 'conflicto' o 'pendiente' (sin internet: se reintenta solo)
 async function flushSave(uid){
   clearTimeout(saveTimer);
-  if(!saveDirty||!cloudReady||uid!==currentUid)return;
-  saveDirty=false;
-  try{await db.collection('usuarios').doc(uid).set(S);}
-  catch(err){saveDirty=true;console.error('Error guardando en la nube:',err);}
+  while(guardando)await guardando;
+  if(!saveDirty||!cloudReady||uid!==currentUid)return saveDirty?'pendiente':'ok';
+  guardando=guardarNube(uid);
+  try{return await guardando;}finally{guardando=null;}
 }
+async function guardarNube(uid){
+  saveDirty=false;
+  const copia=JSON.parse(JSON.stringify(S)),c=canon(copia),previo=nubeIntento;
+  if(c===nubeBase)return 'ok';
+  nubeIntento=c;
+  try{
+    const ref=db.collection('usuarios').doc(uid);
+    await db.runTransaction(async t=>{
+      const snap=await t.get(ref);
+      if(snap.exists&&nubeBase!==null){
+        const actual=canon(snap.data());
+        // c o previo: es un guardado de esta misma pestaña que sí llegó aunque no hubo respuesta
+        if(actual!==nubeBase&&actual!==c&&actual!==previo){const e=new Error('La nube tiene datos más nuevos');e.nube=snap.data();throw e;}
+      }
+      t.set(ref,copia);
+    });
+    if(uid===currentUid){nubeBase=c;nubeIntento=null;if($('#nube-aviso')&&$('#nube-aviso').dataset.t==='pendiente')$('#nube-aviso').remove();}
+    return 'ok';
+  }catch(err){
+    if(uid!==currentUid)return 'ok';
+    if(err&&err.nube){resolverConflicto(err.nube);return 'conflicto';}
+    console.error('Error guardando en la nube:',err);
+    saveDirty=true;
+    avisoNube('pendiente','<b>Tus últimos cambios todavía no se guardan en la nube.</b><br>Revisa tu internet y no cierres la app; lo sigo intentando.');
+    clearTimeout(saveTimer);saveTimer=setTimeout(()=>flushSave(uid),15000);
+    return 'pendiente';
+  }
+}
+function avisoNube(tipo,html){
+  let b=$('#nube-aviso');
+  if(!b){
+    b=document.createElement('div');b.id='nube-aviso';b.setAttribute('role','status');
+    b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:950;width:max-content;max-width:min(92vw,520px);max-height:60vh;overflow:auto;color:#fff;border-radius:12px;padding:12px 40px 12px 16px;font-size:13px;line-height:1.5;box-shadow:0 8px 30px rgba(0,0,0,.35);';
+    document.body.appendChild(b);
+  }
+  b.dataset.t=tipo;b.style.background=tipo==='listo'?'#2e2a52':'#8a2f2a';
+  b.innerHTML='<button onclick="this.parentNode.remove()" title="Cerrar" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">×</button>'+html;
+}
+// qué movimientos y secciones cambió esta pestaña que no alcanzaron a guardarse
+function cambiosLocales(base,local){
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const txt=m=>`${m.date.slice(8)}/${m.date.slice(5,7)} · ${esc(m.desc||m.cat)} · ${moneyC(m.amt)}`;
+  const B=new Map((base.movs||[]).map(m=>[m.id,m])),L=new Map((local.movs||[]).map(m=>[m.id,m])),r=[];
+  L.forEach((m,id)=>{if(m.auto&&!B.has(id))return;if(!B.has(id))r.push('Registraste: '+txt(m));else if(canon(B.get(id))!==canon(m))r.push('Editaste: '+txt(m));});
+  B.forEach((m,id)=>{if(!L.has(id))r.push('Borraste: '+txt(m));});
+  const NOM={debts:'Deudas',msi:'MSI',budgetItems:'Presupuesto',fechas:'Fechas',unicos:'Fechas únicas',ahorros:'Ahorros',metas:'Metas',debitoReal:'Débito real',saldoAjuste:'Saldo inicial del mes',revisarNota:'Nota',ingreso:'Ingreso'};
+  const otras=Object.keys(NOM).filter(k=>k in base&&canon(base[k])!==canon(local[k])).map(k=>NOM[k]);
+  // si solo cambiaron las deudas por un movimiento de la lista, no hace falta decirlo aparte
+  const sec=r.length?otras.filter(n=>n!=='Deudas'):(local.movs||[]).some(m=>m.auto&&!B.has(m.id))?otras.filter(n=>n!=='Deudas'):otras;
+  if(sec.length)r.push('Cambiaste: '+sec.join(', '));
+  return r;
+}
+function usarNube(datos){
+  S=mergeLoaded(datos);nubeBase=canon(datos);nubeIntento=null;saveDirty=false;clearTimeout(saveTimer);
+  ensureDefaults();initApp();
+  if(impPatch)importPreview();   // la vista previa se vuelve a calcular con los datos nuevos
+}
+function resolverConflicto(datos){
+  const perdidos=cambiosLocales(JSON.parse(nubeBase),S);
+  usarNube(datos);
+  if(!perdidos.length){avisoNube('listo','<b>Datos actualizados.</b><br>Cargué lo más nuevo que guardaste en otro dispositivo.');return;}
+  const ver=perdidos.slice(0,12);
+  avisoNube('conflicto','<b>Otro dispositivo guardó datos más nuevos.</b><br>Cargué esos para no borrarlos. Esto que hiciste aquí <b>no se guardó</b>; vuelve a hacerlo:<br>• '+ver.join('<br>• ')+(perdidos.length>12?`<br>…y ${perdidos.length-12} más`:''));
+}
+// al volver a la app: trae lo que hayas guardado en otro dispositivo. Devuelve true si ya está al día
+async function actualizarDesdeNube(){
+  const uid=currentUid;
+  if(!uid||!cloudReady)return false;
+  if(saveDirty||guardando)return (await flushSave(uid))==='ok';
+  const antes=canon(S);
+  let snap;
+  try{snap=await db.collection('usuarios').doc(uid).get({source:'server'});}catch(e){return false;}
+  // si mientras tanto registraste algo, el guardado se encarga de comparar
+  if(uid!==currentUid||!cloudReady||saveDirty||guardando||canon(S)!==antes)return false;
+  nubeRevisada=Date.now();
+  if(!snap.exists||canon(snap.data())===nubeBase)return true;
+  usarNube(snap.data());
+  avisoNube('listo','<b>Datos actualizados.</b><br>Cargué lo más nuevo que guardaste en otro dispositivo.');
+  return true;
+}
+window.addEventListener('focus',()=>{if(Date.now()-nubeRevisada>5000)actualizarDesdeNube();});
+window.addEventListener('online',()=>{if(currentUid)actualizarDesdeNube();});
 function ensureDefaults(){
   if(!S.budgetItems)S.budgetItems=JSON.parse(JSON.stringify(CLEAN_BUDGET));
   if(!S.presets)S.presets=[
@@ -1146,8 +1237,11 @@ async function authLogout(){
   const btn=$('#logout-btn');
   if(btn){btn.disabled=true;btn.textContent='cerrando sesión…';}
   // guarda lo pendiente, pero sin quedarse esperando más de 4 segundos
-  try{await Promise.race([flushSave(uid),new Promise(r=>setTimeout(r,4000))]);}catch(e){}
-  if(saveDirty&&!confirm('Todavía no se terminan de guardar tus últimos cambios en la nube (¿sin internet?).\n\n¿Cerrar sesión de todos modos? Podrías perder lo último que registraste.')){
+  let res;
+  try{res=await Promise.race([flushSave(uid),new Promise(r=>setTimeout(r,4000,'pendiente'))]);}catch(e){}
+  // otro dispositivo tenía datos más nuevos: quédate para ver qué no se guardó
+  if(res==='conflicto'){if(btn){btn.disabled=false;btn.textContent='cerrar sesión';}return;}
+  if((saveDirty||res==='pendiente')&&!confirm('Todavía no se terminan de guardar tus últimos cambios en la nube (¿sin internet?).\n\n¿Cerrar sesión de todos modos? Podrías perder lo último que registraste.')){
     if(btn){btn.disabled=false;btn.textContent='cerrar sesión';}
     return;
   }
@@ -1167,7 +1261,7 @@ function traduceError(code){
   return m[code]||'Algo salió mal. Intenta de nuevo.';
 }
 auth.onAuthStateChanged(user=>{
-  clearTimeout(saveTimer);cloudReady=false;saveDirty=false;
+  clearTimeout(saveTimer);cloudReady=false;saveDirty=false;nubeBase=null;nubeIntento=null;
   if(user){
     currentUid=user.uid;
     $('#auth-overlay').classList.add('hidden');
@@ -1181,13 +1275,17 @@ async function loadCloud(uid){
   $('#cloud-error').classList.add('hidden');
   try{
     const snap=await db.collection('usuarios').doc(uid).get();
+    let base=null;
     if(snap.exists){
+      base=canon(snap.data());
       S=mergeLoaded(snap.data());
     } else {
       S=cleanState();
       await db.collection('usuarios').doc(uid).set(S);
+      base=canon(S);
     }
     if(uid!==currentUid)return;
+    nubeBase=base;nubeIntento=null;nubeRevisada=Date.now();
     cloudReady=true;
   }catch(err){
     console.error('No se pudo leer tu cuenta:',err);
@@ -3162,9 +3260,10 @@ async function importAplicar(){
   (S.mig.importes=S.mig.importes||[]).push({fecha:new Date().toISOString(),desc});
   importCerrar();
   save();
-  await flushSave(currentUid);
+  const res=await flushSave(currentUid);
+  if(res==='conflicto'){alert('No se aplicó: otro dispositivo guardó datos más nuevos mientras tanto. Ya los cargué; vuelve a importar el archivo.');return;}
   initApp();
-  if(saveDirty)alert('Los cambios se aplicaron en pantalla, pero no se pudieron guardar en la nube todavía. Revisa tu conexión y recarga; tienes el respaldo descargado.');
+  if(res==='pendiente')alert('Los cambios se aplicaron en pantalla, pero no se pudieron guardar en la nube todavía. Revisa tu conexión y recarga; tienes el respaldo descargado.');
   else alert('Listo. Los cambios ya se guardaron en tu cuenta. El respaldo de antes quedó en tus Descargas.');
 }
 
@@ -3219,8 +3318,11 @@ function avisoAuto(movs){
   }
   b.innerHTML='<button onclick="this.parentNode.remove()" title="Cerrar" style="position:absolute;top:6px;right:8px;background:none;border:none;color:#fff;font-size:18px;cursor:pointer;">×</button><b>Se registraron solos '+movs.length+' cargo'+(movs.length>1?'s':'')+' de tus membresías:</b><br>'+movs.map(m=>m.date.slice(8)+'/'+m.date.slice(5,7)+' · '+m.desc+' · '+money(m.amt)+(m.tarjeta?' ('+m.tarjeta+')':'')).join('<br>')+'<br><span style="opacity:.8;">Si alguno no va, bórralo en Gastos y no vuelve.</span>';
 }
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden||!currentUid||!cloudReady)return;
+document.addEventListener('visibilitychange',async()=>{
+  if(!currentUid||!cloudReady)return;
+  if(document.hidden){flushSave(currentUid);return;}   // guarda lo pendiente antes de irte
+  // primero trae lo más nuevo: una pestaña vieja no debe registrar cargos sobre datos atrasados
+  if(!await actualizarDesdeNube())return;
   const a=aplicarCargosAutomaticos();
   if(a.length){renderGastos();renderBudget();renderDeudas();avisoAuto(a);}
 });
