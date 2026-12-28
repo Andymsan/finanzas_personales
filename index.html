@@ -910,6 +910,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     <div class="grid g75">
       <div class="card">
         <h2><i class="bi bi-receipt"></i> Presupuesto mensual</h2>
+        <div id="budget-tot"></div>
         <div id="budget-tbl" class="bgrid"></div>
         <div class="btot"><span>Libre para deuda cara</span><span class="g" id="budget-free">$0</span></div>
       </div>
@@ -2239,7 +2240,19 @@ $('#s-days').onchange=e=>{S.days=parseFloat(e.target.value)||30;save();renderGas
 
 // qué tipos de movimiento cuentan contra cada área del presupuesto
 function tiposDeArea(area){return area==='Hormiga'?['hormiga']:(area==='Ocio'?['ocio','fijo']:['fijo']);}
+// total del mes: presupuesto, compromisos y lo que queda; con flechas porque cambia (renta, viajes, MSI)
+let presMes='';
+function presMesIr(d){presMes=mesMas(presMes||mesHoy(),d);renderPresTotal();}
+function renderPresTotal(){
+  const box=$('#budget-tot');if(!box)return;
+  const hoy=mesHoy();if(!presMes||presMes<hoy)presMes=hoy;
+  const pres=r2(presupuestoMes(presMes)),msi=presMes===hoy?msiTotalMensual():msiDelMes(presMes),ah=S.ahorroCompromiso||0,libre=r2(ingreso()-pres-msi-ah);
+  const btn=(d,ic,t,no)=>`<button type="button" class="pc-n" aria-label="${t}" ${no?'disabled':''} onclick="presMesIr(${d})"><i class="bi bi-chevron-${ic}"></i></button>`;
+  box.innerHTML=`<div class="pc-h" style="margin-bottom:0;">${btn(-1,'left','Mes anterior',presMes<=hoy)}<b>${mesLabel(presMes)}</b>${btn(1,'right','Mes siguiente',presMes>=mesMas(hoy,24))}</div>
+    <div class="pd-n"><div><small>Presupuesto total</small><b>${money(pres)}</b></div><div><small>${ah>0?'MSI y ahorro':'MSI'}</small><b>${money(msi+ah)}</b></div><div><small>${ingreso()>0&&libre<0?'Te falta':'Libre'}</small><b class="${libre<0?'pc-s':'pc-e'}">${ingreso()>0?money(Math.abs(libre)):'—'}</b></div></div>`;
+}
 function renderBudget(){
+  renderPresTotal();
   let html='',total=0;
   const mesActual=today().slice(0,7);
   S.budgetItems.forEach((g,gi)=>{
@@ -2249,6 +2262,10 @@ function renderBudget(){
       const gastArea=S.movs.filter(m=>tiposDeArea(g.area).includes(m.tipo)&&g.items.some(it=>it.n===m.cat)&&mesKey(m.date)===mesActual).reduce((a,m)=>a+m.amt,0);
       const colA=gastArea>presArea&&presArea>0?'var(--danger)':'var(--pine)';
       resumenArea=` <span style="font-family:var(--fm);font-size:10px;color:${colA};text-transform:none;letter-spacing:0;">· ${money(gastArea)} gastado de ${money(presArea)}</span>`;
+    }
+    else{
+      const sub=g.items.filter(it=>itemActivo(it)).reduce((a,it)=>a+it.v,0);
+      if(sub>0)resumenArea=` <span style="font-family:var(--fm);font-size:10px;color:var(--ml);text-transform:none;letter-spacing:0;">· ${money(sub)}</span>`;
     }
     html+=`<table class="btbl"><tr><td class="area" colspan="3">${g.area}${resumenArea}</td></tr>`;
     g.items.forEach((it,ii)=>{
