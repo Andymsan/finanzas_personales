@@ -2832,7 +2832,7 @@ function planObjetivos(q){
     out.push({k:'d:'+d.name,nom:d.name,tipo:'deuda',hot:!!d.hot,tasa:d.hot?tasaAnualDeuda(d):0,falta:Math.max(0,r2(d.bal+hecho-nuevas)),hecho:r2(hecho)});
   });
   const ap=id=>r2(suma((S.ahorros||[]).filter(a=>a.date&&a.date>=q&&(id==null?!a.meta:a.meta===id))));
-  (S.metas||[]).forEach(m=>{const h=ap(m.id);out.push({k:'m:'+m.id,id:m.id,nom:m.nom,tipo:'meta',falta:Math.max(0,r2(m.meta-ahorradoMeta(m.id)+h)),hecho:h});});
+  (S.metas||[]).forEach(m=>{const h=ap(m.id);out.push({k:'m:'+m.id,id:m.id,nom:m.nom,tipo:'meta',desde:m.desde,falta:Math.max(0,r2(m.meta-ahorradoMeta(m.id)+h)),hecho:h});});
   if(S.goal>0){const h=ap(null);out.push({k:'fondo',nom:S.goalNombre||'Fondo de emergencia',tipo:'fondo',falta:Math.max(0,r2(S.goal-fondoAhorrado()+h)),hecho:h});}
   return out;
 }
@@ -2882,6 +2882,7 @@ function planCalcular(y){
     const f={fecha:p.fecha,mes:p.mes,n:p.n,entra,otros,trajo,arrastre,vida,renta,msi,gastos,extra,libre:l,pagos:[]};
     const fijo=S.plan&&S.plan.montos&&S.plan.montos[p.fecha]||{},pon=(o,tope,mio)=>{
       if(o.falta<=0||(l<=0&&!mio))return;
+      if(!mio&&o.desde&&p.mes<o.desde)return; // esta meta empieza a juntarse más adelante
       const v=r2(Math.max(0,Math.min(l,o.falta,tope)));o.falta=r2(o.falta-v);l=r2(l-v);
       const fin=o.falta<=0.005;if(fin){o.falta=0;fines[o.k]=p.fecha;}
       f.pagos.push({k:o.k,nom:o.nom,tipo:o.tipo,id:o.id,monto:v,fin,hecho:o.hecho,mio});
@@ -3887,9 +3888,15 @@ function aplicarExtras(p,copia,log){
     let m=copia.metas.find(x=>igual(x.nom,a.nom));
     const nueva=!m;
     if(!m){m={id:Math.max(0,...copia.metas.map(x=>x.id||0))+1,nom:a.nom};copia.metas.push(m);}
-    copiarCampos(m,a,['meta','fecha']);
-    L('Ahorro',`${nueva?'Nueva meta':'Meta'}: ${m.nom} · ${money(m.meta)}${m.fecha?' para el '+m.fecha:''}`);
+    copiarCampos(m,a,['meta','fecha','desde']);
+    L('Ahorro',`${nueva?'Nueva meta':'Meta'}: ${m.nom} · ${money(m.meta)}${m.fecha?' para el '+m.fecha:''}${m.desde?' · se junta desde '+mesCorto(m.desde):''}`);
   });
+  // orden de Mi plan: los nombres de la lista quedan al final, en ese orden; lo demás no se mueve
+  if(Array.isArray(p.orden)&&copia.plan&&copia.plan.orden){
+    const ks=p.orden.map(n=>{const m=(copia.metas||[]).find(x=>igual(x.nom,n));if(m)return 'm:'+m.id;const d=(copia.debts||[]).find(x=>igual(x.name,n));return d?'d:'+d.name:null;}).filter(Boolean);
+    copia.plan.orden=[...copia.plan.orden.filter(k=>!ks.includes(k)),...ks];
+    L('Mi plan','Al final del orden: '+p.orden.join(' → '));
+  }
 }
 // calcula sobre otro estado usando exactamente las mismas fórmulas de la app
 function conEstado(st,fn){const real=S;S=st;try{return fn();}finally{S=real;}}
