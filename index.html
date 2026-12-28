@@ -512,6 +512,10 @@ button.ph-r{font-family:var(--fm);}
 button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
 .pl-p.ok .pl-ck,.pl-p.ok button.pl-ck:not(:disabled){color:var(--pine);}
 .pl-a{background:none;border:none;padding:0;color:var(--violet);cursor:pointer;font:inherit;font-size:12px;text-decoration:underline;}
+.pl-e{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;}
+.pl-e>:first-child{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;}
+#plan .pl-e select{width:46%;flex:none;font-size:13px;padding:8px;}
+.pl-x{width:24px;flex:none;background:none;border:none;color:var(--muted);font-size:19px;cursor:pointer;line-height:1;}
 .pl-n{width:22px;height:22px;flex:none;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:11px;font-family:var(--fm);}
 .pl-f{text-align:right;font-weight:600;font-size:13px;white-space:nowrap;}
 .pl-ud{display:flex;flex-direction:column;}
@@ -805,6 +809,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     <div id="plan-cuerpo" class="grid g2">
       <div class="stack">
         <div class="card"><h2><i class="bi bi-signpost-split"></i> <span id="plan-q-t">Esta quincena</span></h2><div id="plan-q"></div></div>
+        <div class="card"><h2><i class="bi bi-inboxes"></i> Tus apartados</h2><div id="plan-apartados"></div></div>
         <div class="card"><h2><i class="bi bi-calendar-range"></i> Quincena por quincena</h2><div id="plan-tabla"></div></div>
       </div>
       <div class="stack">
@@ -1222,7 +1227,7 @@ function cambiosLocales(base,local){
   const B=new Map((base.movs||[]).map(m=>[m.id,m])),L=new Map((local.movs||[]).map(m=>[m.id,m])),r=[];
   L.forEach((m,id)=>{if(m.auto&&!B.has(id))return;if(!B.has(id))r.push('Registraste: '+txt(m));else if(canon(B.get(id))!==canon(m))r.push('Editaste: '+txt(m));});
   B.forEach((m,id)=>{if(!L.has(id))r.push('Borraste: '+txt(m));});
-  const NOM={debts:'Deudas',msi:'MSI',budgetItems:'Presupuesto',fechas:'Fechas',unicos:'Fechas únicas',ahorros:'Ahorros',metas:'Metas',debitoReal:'Débito real',saldoAjuste:'Saldo inicial del mes',revisarNota:'Nota',ingreso:'Ingreso',plan:'Mi plan'};
+  const NOM={debts:'Deudas',msi:'MSI',budgetItems:'Presupuesto',fechas:'Fechas',unicos:'Fechas únicas',ahorros:'Ahorros',metas:'Metas',debitoReal:'Débito real',saldoAjuste:'Saldo inicial del mes',revisarNota:'Nota',ingreso:'Ingreso',plan:'Mi plan',apartados:'Apartados'};
   const otras=Object.keys(NOM).filter(k=>k in base&&canon(base[k])!==canon(local[k])).map(k=>NOM[k]);
   // si solo cambiaron las deudas por un movimiento de la lista, no hace falta decirlo aparte
   const sec=r.length?otras.filter(n=>n!=='Deudas'):(local.movs||[]).some(m=>m.auto&&!B.has(m.id))?otras.filter(n=>n!=='Deudas'):otras;
@@ -2803,7 +2808,7 @@ function planCalcular(y){
     const otros=un.filter(u=>u.tipo==='ingreso').reduce((a,u)=>a+u.monto,0),gastos=un.filter(u=>u.tipo!=='ingreso');
     const trajo=i===0?trae.monto:0,extra=i===0&&y.extra?y.extra:0;
     let l=r2(entra+otros+trajo+arrastre-vida-renta-msi-extra-gastos.reduce((a,u)=>a+u.monto,0));
-    const f={fecha:p.fecha,entra,otros,trajo,arrastre,vida,renta,msi,gastos,extra,libre:l,pagos:[]};
+    const f={fecha:p.fecha,mes:p.mes,n:p.n,entra,otros,trajo,arrastre,vida,renta,msi,gastos,extra,libre:l,pagos:[]};
     objs.forEach(o=>{
       if(l<=0||o.falta<=0)return;
       const v=r2(Math.min(l,o.falta));o.falta=r2(o.falta-v);l=r2(l-v);
@@ -2816,6 +2821,138 @@ function planCalcular(y){
   }
   return {q,actual,filas,fines,lista,interes:r2(interes),trae};
 }
+// ── Apartados: en qué bolsita va cada peso de la quincena ──
+// S.apartados = {lugares:[{nom,max,tope,reserva}], fondoEn, lista:[{nom,en,tipo:'msi'|'metas'|'vida',cats:[],semanal,hasta,luego}]}
+// max = cuántos apartados permite ese banco · tope = cuánto puedes depositar ahí al mes · reserva = parte del tope que ya usas en otra cosa
+// hasta + luego: después de ese mes, sus categorías pasan al apartado "luego"
+let apEdita=false;
+const apCfg=()=>S.apartados&&Array.isArray(S.apartados.lista)&&S.apartados.lista.length?S.apartados:null;
+function apDe(cat,mes){
+  const l=S.apartados.lista;let a=l.find(x=>(x.cats||[]).includes(cat)),n=0;
+  while(a&&a.hasta&&a.luego&&mes>a.hasta&&n++<5){const b=l.find(x=>x.nom===a.luego);if(!b)break;a=b;}
+  return a||null;
+}
+// cuánto va a cada apartado en una quincena; la suma siempre da lo que entra
+function apReparto(f){
+  const t=new Map(S.apartados.lista.map(a=>[a,0]));let sin=0;const sinCats=[];
+  (S.budgetItems||[]).forEach(g=>g.items.filter(it=>it.v>0&&itemActivo(it,f.mes)).forEach(it=>{
+    const a=apDe(it.n,f.mes),v=it.v/f.n;
+    if(a&&t.has(a))t.set(a,t.get(a)+v);else{sin+=v;sinCats.push(it.n);}
+  }));
+  const filas=[...t].map(([a,v])=>({a,v:r2(v+(a.tipo==='msi'?f.msi:0))}));
+  sin=r2(sin);
+  const metas=filas.find(x=>x.a.tipo==='metas');
+  if(metas)metas.v=r2(metas.v+f.entra+f.otros-filas.reduce((s,x)=>s+x.v,0)-sin);
+  return {filas:filas.filter(x=>x.v!==0),sin,sinCats};
+}
+// si el fondo va a un banco con tope de depósitos, cuánto cabe cada quincena y cuánto espera al mes siguiente
+function apFondoNotas(filas){
+  const c=apCfg(),L=c&&c.lugares.find(l=>l.nom===c.fondoEn),out={};
+  if(!L||!(L.tope>0))return out;
+  let mes='',cupo=0,pend=0;
+  filas.forEach(f=>{
+    const m=f.fecha.slice(0,7);
+    if(m!==mes){
+      const dia=apReparto(f).filas.filter(x=>x.a.en===L.nom).reduce((s,x)=>s+x.v,0);
+      mes=m;cupo=Math.max(0,r2(L.tope-(L.reserva||0)-dia*f.n));
+      const pasa=Math.min(pend,cupo);cupo=r2(cupo-pasa);pend=r2(pend-pasa);
+    }
+    const p=f.pagos.find(x=>x.tipo==='fondo');if(!p)return;
+    const cabe=Math.min(p.monto,cupo);cupo=r2(cupo-cabe);
+    const resto=r2(p.monto-cabe);pend=r2(pend+resto);
+    if(resto>0.5)out[f.fecha]={lugar:L.nom,cabe,resto,sig:mesMas(m,1)};
+  });
+  return out;
+}
+function apNotaTxt(n){return `A ${escH(n.lugar)} solo te caben ~${money(n.cabe)} más este mes. Deja ${money(n.resto)} donde te cae la nómina y pásalos el 1 de ${mesCorto(n.sig)}.`;}
+function apCrear(){
+  const areas=(S.budgetItems||[]).filter(g=>g.items.some(it=>it.v>0));
+  S.apartados={lugares:[{nom:'Mi banco'}],lista:[{nom:'MSI',en:'Mi banco',tipo:'msi',cats:[]},{nom:'Deudas y metas',en:'Mi banco',tipo:'metas',cats:[]},...areas.map(g=>({nom:g.area,en:'Mi banco',tipo:'vida',cats:g.items.map(it=>it.n)}))]};
+  apEdita=true;save();renderPlan();
+}
+function apGuardar(){save();renderPlan();}
+function apNuevo(){
+  const nom=(prompt('Nombre del apartado:')||'').trim();if(!nom)return;
+  if(S.apartados.lista.some(a=>igual(a.nom,nom))){alert('Ya tienes un apartado con ese nombre.');return;}
+  S.apartados.lista.push({nom,en:S.apartados.lugares[0].nom,tipo:'vida',cats:[]});apGuardar();
+}
+function apNombre(i){
+  const a=S.apartados.lista[i],nom=(prompt('Nombre del apartado:',a.nom)||'').trim();if(!nom||nom===a.nom)return;
+  if(S.apartados.lista.some(x=>x!==a&&igual(x.nom,nom))){alert('Ya tienes un apartado con ese nombre.');return;}
+  S.apartados.lista.forEach(x=>{if(x.luego===a.nom)x.luego=nom;});a.nom=nom;apGuardar();
+}
+function apBorrar(i){
+  const a=S.apartados.lista[i];
+  if(!confirm(`¿Quitar el apartado "${a.nom}"?`+((a.cats||[]).length?'\nLo que tenía asignado quedará sin apartado hasta que le elijas otro.':'')))return;
+  S.apartados.lista.splice(i,1);
+  S.apartados.lista.forEach(x=>{if(x.luego===a.nom){delete x.luego;delete x.hasta;}});
+  apGuardar();
+}
+function apMoverCat(cat,i){
+  S.apartados.lista.forEach(a=>{if(a.cats)a.cats=a.cats.filter(c=>c!==cat);});
+  if(i!=='')(S.apartados.lista[+i].cats=S.apartados.lista[+i].cats||[]).push(cat);
+  apGuardar();
+}
+function apLugar(i,v){
+  if(v==='+'){
+    const nom=(prompt('Nombre del banco o cuenta:')||'').trim();
+    if(!nom){renderPlan();return;}
+    const ya=S.apartados.lugares.find(l=>igual(l.nom,nom));
+    if(!ya)S.apartados.lugares.push({nom});
+    v=ya?ya.nom:nom;
+  }
+  S.apartados.lista[i].en=v;
+  S.apartados.lugares=S.apartados.lugares.filter(l=>S.apartados.lista.some(a=>a.en===l.nom)||l.nom===S.apartados.fondoEn);
+  apGuardar();
+}
+function apLimites(i){
+  const l=S.apartados.lugares[i];
+  const m=prompt(`¿Cuántos apartados te permite ${l.nom}? (vacío = sin límite)`,l.max||'');if(m===null)return;
+  const t=prompt(`¿Cuánto puedes depositar al mes en ${l.nom}? (vacío = sin límite)`,l.tope||'');if(t===null)return;
+  const a=m.trim()?parseInt(m,10):0,b=t.trim()?parseMoney(t):0;
+  if(isNaN(a)||a<0||isNaN(b)||b<0){alert('Escribe solo números, por ejemplo 7 o 25000.');return;}
+  if(a)l.max=a;else delete l.max;
+  if(b)l.tope=b;else{delete l.tope;delete l.reserva;}
+  apGuardar();
+}
+function apFondoEn(v){if(v)S.apartados.fondoEn=v;else delete S.apartados.fondoEn;apGuardar();}
+function apEditorHTML(){
+  const c=S.apartados,op=(l,sel)=>l.map(([v,t])=>`<option value="${escH(v)}" ${String(v)===String(sel)?'selected':''}>${escH(t)}</option>`).join('');
+  const lug=c.lugares.map(l=>[l.nom,l.nom]);
+  const its=(S.budgetItems||[]).flatMap(g=>g.items.filter(it=>it.v>0&&(!it.hasta||it.hasta>=mesHoy())));
+  return `<div class="pl-h">Tus apartados</div>`+c.lista.map((a,i)=>`<div class="pl-e"><button type="button" class="pl-a" onclick="apNombre(${i})">${escH(a.nom)}</button><select aria-label="Dónde está ${escH(a.nom)}" onchange="apLugar(${i},this.value)">${op([...lug,['+','otro banco…']],a.en)}</select>${a.tipo==='vida'?`<button type="button" class="pl-x" aria-label="Quitar ${escH(a.nom)}" onclick="apBorrar(${i})">×</button>`:'<span class="pl-x"></span>'}</div>${a.hasta&&a.luego?`<div class="pl-ps">hasta ${mesCorto(a.hasta)}; después se une a ${escH(a.luego)}</div>`:''}`).join('')+
+    '<button type="button" class="pl-a" style="margin:8px 0 4px;" onclick="apNuevo()">+ apartado</button>'+
+    `<div class="pl-h">Qué va en cada uno</div>`+its.map(it=>{const k=c.lista.findIndex(a=>(a.cats||[]).includes(it.n));return `<div class="pl-e"><span>${escH(it.n)} <span class="pl-ps">${money(it.v)}/mes</span></span><select data-c="${escH(it.n)}" aria-label="Apartado de ${escH(it.n)}" onchange="apMoverCat(this.dataset.c,this.value)">${op([['','sin apartado'],...c.lista.map((a,i)=>[i,a.nom])],k<0?'':k)}</select></div>`;}).join('')+
+    `<div class="pl-h">Límites</div>`+c.lugares.map((l,i)=>`<div class="pl-e"><span>${escH(l.nom)} <span class="pl-ps">${l.max?'máx. '+l.max+' apartados':'sin límite de apartados'} · ${l.tope?'hasta '+money(l.tope)+' de depósitos al mes':'sin tope de depósitos'}</span></span><button type="button" class="pl-a" onclick="apLimites(${i})">cambiar</button></div>`).join('')+
+    `<div class="pl-e"><span>¿Dónde guardas tu ${escH(S.goalNombre||'fondo de emergencia')}?</span><select aria-label="Dónde guardas tu fondo" onchange="apFondoEn(this.value)">${op([['','sin definir'],...lug],c.fondoEn||'')}</select></div>`+
+    '<button type="button" class="btn btn-ink" style="width:100%;margin-top:14px;" onclick="apEdita=false;renderPlan()">Listo</button>';
+}
+function renderApartados(c,activo,h){
+  const box=$('#plan-apartados');if(!box)return;
+  const cfg=apCfg();
+  if(!cfg){box.innerHTML='<div class="empty">Divide tu quincena en apartados o cajitas y aquí verás cuánto poner en cada uno, según tu presupuesto.</div><button type="button" class="btn btn-ink" style="width:100%;" onclick="apCrear()">Armar mis apartados</button>';return;}
+  if(apEdita){box.innerHTML=apEditorHTML();return;}
+  const f=c.filas[0],r=apReparto(f),dias=c.filas[1]?diasEntre(f.fecha,c.filas[1].fecha):15,sem=Math.max(1,Math.round(dias/7));
+  let x=cfg.lugares.map(l=>{
+    const fs=r.filas.filter(z=>z.a.en===l.nom);if(!fs.length)return '';
+    const mas=l.max&&fs.length>l.max;
+    return `<div class="pl-l tot" style="border-top:none;"><span>${escH(l.nom)}</span><span>${moneyC(fs.reduce((s,z)=>s+z.v,0))}</span></div>`+fs.map(z=>{
+      const k=z.a.tipo==='msi'?'msi':'a:'+z.a.nom,ok=h.includes(k);
+      const det=z.a.tipo==='msi'?'se pagan en '+mesCorto(mesMas(f.mes,1)):z.a.tipo==='metas'?'para los pagos de abajo':(S.budgetItems||[]).flatMap(g=>g.items).filter(it=>it.v>0&&itemActivo(it,f.mes)&&apDe(it.n,f.mes)===z.a).map(it=>escH(it.n)+' '+money(it.v/f.n)).join(' · ')+(z.a.semanal&&sem>1?` · <b>saca ${money(z.v/sem)} por semana</b>`:'');
+      return `<div class="pl-p${ok?' ok':''}"><button type="button" class="pl-ck" data-k="${escH(k)}" ${activo?'':'disabled'} aria-pressed="${ok}" aria-label="Marcar ${escH(z.a.nom)} como hecho" onclick="planPalomear(this.dataset.k)"><i class="bi bi-${ok?'check-circle-fill':'circle'}"></i></button><div class="pl-pt"><div>${escH(z.a.nom)}</div><div class="pl-ps">${det}</div></div><span class="pl-m"${z.v<0?' style="color:var(--danger);"':''}>${moneyC(z.v)}</span></div>`;
+    }).join('')+(mas?`<div class="tip" style="border-left-color:var(--danger);">Son ${fs.length} apartados y ${escH(l.nom)} te permite ${l.max}. Junta dos en <b>editar apartados</b>.</div>`:'');
+  }).join('');
+  if(r.sin>0)x+=`<div class="tip" style="border-left-color:var(--danger);"><b>${money(r.sin)} sin apartado:</b> ${r.sinCats.map(escH).join(', ')}. Elígeles uno en <b>editar apartados</b>.</div>`;
+  const nota=apFondoNotas(c.filas)[f.fecha];if(nota)x+=`<div class="tip">${apNotaTxt(nota)}</div>`;
+  // aviso si los apartados cambian la próxima quincena
+  if(c.filas[1]){
+    const b=apReparto(c.filas[1]),ant=new Map(r.filas.map(z=>[z.a.nom,z.v])),nue=new Map(b.filas.map(z=>[z.a.nom,z.v]));
+    const cam=[...new Set([...ant.keys(),...nue.keys()])].filter(n=>Math.abs((ant.get(n)||0)-(nue.get(n)||0))>=1).map(n=>`${escH(n)} ${nue.get(n)?money(nue.get(n)):'ya no se usa'}`);
+    x+=`<div class="savenote" style="margin-top:12px;">${cam.length?`<b>El ${fechaPlan(c.filas[1].fecha)} cambian:</b> ${cam.join(' · ')}.`:`El ${fechaPlan(c.filas[1].fecha)} van los mismos montos.`}</div>`;
+  }
+  box.innerHTML=x+'<button type="button" class="pl-a" style="margin-top:10px;" onclick="apEdita=true;renderPlan()">editar apartados</button>';
+}
+
 let planYsi={},planTodo=false;
 function planGuardarBase(){
   const c=planCalcular();if(!c)return null;
@@ -2882,19 +3019,20 @@ function renderPlan(){
   const paso=(ok,t,sub,v,btn)=>`<div class="pl-p${ok?' ok':''}">${btn}<div class="pl-pt"><div>${t}</div><div class="pl-ps">${sub}</div></div><span class="pl-m">${moneyC(v)}</span></div>`;
   const caja=k=>`<button type="button" class="pl-ck" ${activo?'':'disabled'} aria-pressed="${h.includes(k)}" aria-label="Marcar como hecho" onclick="planPalomear('${k}')"><i class="bi bi-${h.includes(k)?'check-circle-fill':'circle'}"></i></button>`;
   const pasos=[];
-  if(f.msi)pasos.push([h.includes('msi'),paso(h.includes('msi'),'Aparta para MSI','Se pagan en '+mesCorto(mesMas(c.q.mes,1)),f.msi,caja('msi'))]);
+  if(f.msi&&!apCfg())pasos.push([h.includes('msi'),paso(h.includes('msi'),'Aparta para MSI','Se pagan en '+mesCorto(mesMas(c.q.mes,1)),f.msi,caja('msi'))]);
   f.gastos.forEach(u=>{const k='u:'+u.id,ok=h.includes(k);pasos.push([ok,paso(ok,escH(u.nom),'Vence el '+fechaPlan(u.fecha)+(u.fecha<f.fecha?' · <b style="color:var(--danger);">antes de tu quincena</b>':''),u.monto,caja(k))]);});
   f.pagos.forEach((p,i)=>{
     const he=c.actual?Math.min(p.monto,p.hecho||0):0,ok=he>=p.monto-0.5,verbo=p.tipo==='deuda'?'Paga ':'Aparta para ';
     pasos.push([ok,paso(ok,verbo+escH(p.nom),(p.fin?'<b style="color:var(--pine);">queda lista</b>':'abono')+(he>0&&!ok?' · llevas '+moneyC(he):'')+(c.actual&&!ok?` · <button type="button" class="pl-a" onclick="planRegistrar(${i})">registrar</button>`:''),p.monto,`<span class="pl-ck"><i class="bi bi-${ok?'check-circle-fill':'circle'}"></i></span>`)]);
   });
-  x+=`<div class="pl-h">Qué hacer con ese dinero${c.actual?` · ${pasos.filter(p=>p[0]).length} de ${pasos.length} listos`:''}</div>`+pasos.map(p=>p[1]).join('');
+  x+=`<div class="pl-h">${apCfg()?'Qué pagar con eso':'Qué hacer con ese dinero'}${c.actual?` · ${pasos.filter(p=>p[0]).length} de ${pasos.length} listos`:''}</div>`+pasos.map(p=>p[1]).join('');
   if(f.sobra>0)x+=`<div class="tip">Después de todo esto te quedan <b>${money(f.sobra)}</b> libres.</div>`;
   if(f.libre<0)x+='<div class="tip" style="border-left-color:var(--danger);"><b>No alcanza esta quincena.</b> Baja algo de tu presupuesto o mueve un pago; lo que falte se resta de la siguiente.</div>';
   if(f.gastos.some(u=>u.fecha<f.fecha))x+='<div class="tip" style="border-left-color:var(--danger);">Hay un pago que vence antes de que entre tu dinero. Lo cuento en esta quincena; si lo vas a pagar otro día, cambia su fecha en <b>Fechas</b>.</div>';
   if(!activo)x+='<button type="button" class="btn btn-ink" style="margin-top:14px;width:100%;" onclick="planEmpezar()">Empezar mi plan</button><div class="savenote" style="margin-top:8px;">Guarda estas fechas para comparar después si vas adelante o atrás.</div>';
-  else x+=`<div class="savenote" style="margin-top:10px;">${c.actual?'Los pagos y aportes se palomean solos cuando los registras. MSI y pagos únicos los marcas tú.':'Podrás registrar los pagos cuando entre tu quincena.'} Cubre siempre el mínimo de cada tarjeta.</div>`;
+  else x+=`<div class="savenote" style="margin-top:10px;">${c.actual?`Los pagos y aportes se palomean solos cuando los registras. ${apCfg()?'Apartados':'MSI'} y pagos únicos los marcas tú.`:'Podrás registrar los pagos cuando entre tu quincena.'} Cubre siempre el mínimo de cada tarjeta.</div>`;
   $('#plan-q').innerHTML=x;
+  renderApartados(c,activo,h);
   // 2) fechas en que terminas
   const base=activo&&S.plan.meta||{},ys=Object.keys(planYsi).length?planCalcular(planYsi):null;
   const cuando=(r,k)=>r.fines[k]?fechaPlan(r.fines[k]):'<span style="color:var(--danger);">no alcanza</span>';
@@ -2907,8 +3045,9 @@ function renderPlan(){
   $('#plan-ysi').innerHTML=ys?`<table class="pl-t"><tr><th></th><th>Tu plan</th><th>Con el cambio</th></tr>${c.lista.map(o=>`<tr><td>${escH(o.nom)}</td><td>${cuando(c,o.k)}</td><td>${cuando(ys,o.k)}${c.fines[o.k]&&ys.fines[o.k]?`<div class="pl-ps">${planDif(ys.fines[o.k],c.fines[o.k])}</div>`:''}</td></tr>`).join('')}</table>`+
     (ys.filas.some(z=>z.libre<0)?`<div class="tip" style="border-left-color:var(--danger);"><b>No te alcanzaría</b> en la quincena del ${fechaPlan(ys.filas.find(z=>z.libre<0).fecha)}: faltarían ${money(-ys.filas.find(z=>z.libre<0).libre)}.</div>`:'')+'<button type="button" class="pl-a" style="margin-top:8px;" onclick="planYsiBorrar()">quitar cambios</button>':'';
   // 4) quincena por quincena
+  const nf=apCfg()?apFondoNotas(c.filas):{};
   const vis=planTodo?c.filas:c.filas.slice(0,6);
-  $('#plan-tabla').innerHTML=vis.map(z=>`<div class="pl-q"><div class="pl-qh"><b>${fechaPlan(z.fecha)}</b><span>${z.libre<0?'<span style="color:var(--danger);">faltan '+money(-z.libre)+'</span>':money(z.libre)+' para metas'}</span></div><div class="pl-ps">MSI ${money(z.msi)}${z.gastos.map(u=>' · '+escH(u.nom)+' '+money(u.monto)).join('')}</div><div>${z.pagos.map(p=>escH(p.nom)+' <b>'+money(p.monto)+'</b>'+(p.fin?' <span style="color:var(--pine);">✓ termina</span>':'')).join(' · ')}${z.sobra>0?(z.pagos.length?' · ':'')+'sobran <b>'+money(z.sobra)+'</b>':''}</div></div>`).join('')+
+  $('#plan-tabla').innerHTML=vis.map(z=>`<div class="pl-q"><div class="pl-qh"><b>${fechaPlan(z.fecha)}</b><span>${z.libre<0?'<span style="color:var(--danger);">faltan '+money(-z.libre)+'</span>':money(z.libre)+' para metas'}</span></div><div class="pl-ps">MSI ${money(z.msi)}${z.gastos.map(u=>' · '+escH(u.nom)+' '+money(u.monto)).join('')}</div><div>${z.pagos.map(p=>escH(p.nom)+' <b>'+money(p.monto)+'</b>'+(p.fin?' <span style="color:var(--pine);">✓ termina</span>':'')).join(' · ')}${z.sobra>0?(z.pagos.length?' · ':'')+'sobran <b>'+money(z.sobra)+'</b>':''}</div>${nf[z.fecha]?`<div class="pl-ps">${apNotaTxt(nf[z.fecha])}</div>`:''}</div>`).join('')+
     (c.filas.length>6?`<button type="button" class="pl-a" style="margin-top:10px;" onclick="planTodo=!planTodo;renderPlan()">${planTodo?'ver menos':'ver las '+c.filas.length+' quincenas'}</button>`:'');
 }
 
@@ -3552,6 +3691,26 @@ function aplicarExtras(p,copia,log){
     copia.ahorros.push(ap);
     L('Ahorro',`Aporte: ${ap.desc} · ${moneyC(amt)}${a.rendimiento?' (rendimiento, no sale de tu efectivo)':''}`);
   });
+  // apartados: reemplaza la configuración completa
+  if(p.apartados&&Array.isArray(p.apartados.lista)){
+    const T=x=>String(x==null?'':x).trim(),N=x=>+x>0?+x:null,q=p.apartados,vistos=new Set();
+    const lista=q.lista.filter(a=>a&&T(a.nom)&&!vistos.has(T(a.nom).toLowerCase())&&vistos.add(T(a.nom).toLowerCase())).map(a=>{
+      const o={nom:T(a.nom),en:T(a.en)||'Mi banco',tipo:['msi','metas'].includes(a.tipo)?a.tipo:'vida',cats:(a.cats||[]).map(T)};
+      if(a.semanal)o.semanal=true;
+      if(/^\d{4}-\d{2}$/.test(a.hasta||'')&&T(a.luego)){o.hasta=a.hasta;o.luego=T(a.luego);}
+      return o;
+    });
+    if(lista.filter(a=>a.tipo==='metas').length!==1||lista.filter(a=>a.tipo==='msi').length!==1)L('Apartados','El archivo debe traer un apartado de MSI y uno de deudas y metas; no cambié nada.',true);
+    else{
+      const noms=[...new Set(lista.map(a=>a.en))];
+      const lugares=noms.map(n=>{const l=(q.lugares||[]).find(x=>igual(x.nom,n))||{},o={nom:n};['max','tope','reserva'].forEach(k=>{if(N(l[k]))o[k]=N(l[k]);});return o;});
+      copia.apartados={lugares,lista};
+      const fe=noms.find(n=>igual(n,q.fondoEn));if(fe)copia.apartados.fondoEn=fe;
+      lista.forEach(a=>L('Apartados',`${a.en} · ${a.nom}${a.cats.length?': '+a.cats.join(', '):''}${a.hasta?' (hasta '+mesCorto(a.hasta)+'; luego '+a.luego+')':''}`));
+      const falta=(copia.budgetItems||[]).flatMap(g=>g.items).filter(it=>it.v>0&&(!it.hasta||it.hasta>=mesHoy())&&!lista.some(a=>a.cats.includes(it.n))).map(it=>it.n);
+      if(falta.length)L('Apartados','Sin apartado todavía: '+falta.join(', '),true);
+    }
+  }
   (p.metas||[]).forEach(a=>{
     copia.metas=copia.metas||[];
     let m=copia.metas.find(x=>igual(x.nom,a.nom));
