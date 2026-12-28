@@ -254,9 +254,7 @@ body::before{opacity:.5;}
 .hero{border-radius:14px;display:flex;flex-direction:column;}
 .btn{border-radius:10px;}
 .nav-sep{display:none;}
-.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:0 0 16px;flex-wrap:wrap;}
-.ph-t{font-size:22px;font-weight:600;letter-spacing:-.01em;color:var(--ink);line-height:1.2;}
-.ph-s{font-size:13px;color:var(--ml);margin-top:2px;max-width:640px;}
+.c-h{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px;flex-wrap:wrap;}.c-h h2{margin:0;}.res-hero-top .mes-pick span{display:none;}
 .ph-r{font-family:var(--fm);font-size:12px;color:var(--ml);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;}
 .mes-pick{display:flex;align-items:center;gap:8px;font-family:var(--fm);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);}
 .mes-pick select{font-family:var(--fb);font-size:14px;font-weight:500;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-transform:none;letter-spacing:0;}
@@ -418,7 +416,14 @@ button.ph-r{font-family:var(--fm);}
 #ap-fab{position:fixed;top:14px;right:16px;z-index:1001;width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--ink);border:1.5px solid var(--line);box-shadow:0 2px 12px rgba(0,0,0,.28);font-size:19px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:transform .15s;}
 #ap-fab:hover{transform:scale(1.08);}
 .en-tour #ap-fab{display:none;}
-.ph{padding-right:58px;}
+#ap-lado{display:none;}
+@media(min-width:960px){
+  /* en pantalla ancha el botón vive en el menú, para no tapar las tarjetas */
+  body:has(#auth-overlay.hidden) #ap-fab{display:none;}
+  .brand{position:relative;}
+  #ap-lado{display:flex;align-items:center;justify-content:center;position:absolute;top:-6px;right:-4px;width:32px;height:32px;border-radius:50%;border:none;background:rgba(255,255,255,.1);color:#fff;font-size:15px;cursor:pointer;}
+  #ap-lado:hover{background:rgba(255,255,255,.2);}
+}
 
 :root[data-tema="oscuro"]{
   color-scheme:dark;--ap-on:#2f6780;
@@ -699,6 +704,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">
+      <button type="button" id="ap-lado" onclick="Apariencia.abrir(this)" title="Apariencia: modo oscuro y daltonismo" aria-label="Apariencia"><i class="bi bi-circle-half"></i></button>
       <div class="eyebrow">Finanzas personales</div>
       <h1><i class="bi bi-coin"></i> Mi <em>dinero</em></h1>
     </div>
@@ -728,12 +734,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
   </aside>
 
   <main class="main">
-  <section class="panel active" id="gastos">
-    <div class="ph">
-      <div><div class="ph-t">Gastos</div><p class="ph-s">Registra lo que gastas o ganas y mira si vas dentro de tus límites del mes.</p></div>
-      <label class="mes-pick"><span>Mes</span><select id="mes-sel" onchange="renderGastos()"></select></label>
-    </div>
-
+  <section class="panel active" id="gastos" aria-label="Gastos">
     <!-- 1. registrar -->
     <div class="card reg">
       <h2><i class="bi bi-plus-circle"></i> Registrar movimiento</h2>
@@ -785,7 +786,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
 
     <!-- estado de flujo del mes -->
     <div class="card">
-      <h2><i class="bi bi-cash-coin"></i> A dónde va tu dinero este mes</h2>
+      <div class="c-h"><h2><i class="bi bi-cash-coin"></i> A dónde va tu dinero este mes</h2><label class="mes-pick"><span>Mes</span><select id="mes-sel" onchange="renderGastos()"></select></label></div>
       <div class="hrow" style="margin-top:0;margin-bottom:14px;flex-wrap:wrap;row-gap:14px;">
         <div class="hstat" style="min-width:96px;"><div class="n" style="font-family:var(--fm);font-size:19px;" id="flow-prev">$0</div><div class="l" style="color:var(--muted);white-space:nowrap;">Saldo anterior <button onclick="ajustarSaldoAnterior()" title="Ajustar el saldo con el que arrancó este mes" style="background:none;border:none;cursor:pointer;color:var(--pine);font-size:11px;padding:0 2px;">✎</button></div></div>
         <div class="hstat" style="min-width:96px;"><div class="n" style="font-family:var(--fm);font-size:19px;color:var(--pine);" id="flow-in">$0</div><div class="l" style="color:var(--muted);">Entró</div></div>
@@ -885,8 +886,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
   </section>
 
   <!-- ═══ MI PLAN ═══ -->
-  <section class="panel" id="plan">
-    <div class="ph"><div><div class="ph-t">Mi plan</div><p class="ph-s">Toca una quincena para ver qué hacer.</p></div></div>
+  <section class="panel" id="plan" aria-label="Mi plan">
     <div id="plan-vacio" class="card" style="display:none;"></div>
     <div id="plan-cuerpo" class="pn">
       <div class="card pn-cal"><div id="plan-cal"></div></div>
@@ -907,14 +907,10 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     </div>
   </section>
 
-  <section class="panel" id="presupuesto">
-    <div class="ph">
-      <div><div class="ph-t">Presupuesto</div><p class="ph-s">Decide cuánto asignas a cada cosa cada mes y revisa si lo estás cumpliendo.</p></div>
-      <button type="button" class="ph-r" id="pres-ingreso" onclick="editarIngreso()" title="Toca para cambiar tu ingreso mensual" style="cursor:pointer;"></button>
-    </div>
+  <section class="panel" id="presupuesto" aria-label="Presupuesto">
     <div class="grid g75">
       <div class="card">
-        <h2><i class="bi bi-receipt"></i> Presupuesto mensual</h2>
+        <div class="c-h"><h2><i class="bi bi-receipt"></i> Presupuesto mensual</h2><button type="button" class="ph-r" id="pres-ingreso" onclick="editarIngreso()" title="Toca para cambiar tu ingreso mensual" style="cursor:pointer;"></button></div>
         <div id="budget-tot"></div>
         <div id="budget-tbl" class="bgrid"></div>
         <div class="btot"><span>Libre para deuda cara</span><span class="g" id="budget-free">$0</span></div>
@@ -934,10 +930,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     </div>
   </section>
 
-  <section class="panel" id="fechas">
-    <div class="ph">
-      <div><div class="ph-t">Fechas</div><p class="ph-s">Tus pagos y cobros recurrentes en un solo lugar. Si hoy toca alguno, te lo avisa arriba. Las membresías con monto se registran solas en Gastos el día que tocan; para cancelar una, ponle un “hasta” en meses o quítala.</p></div>
-    </div>
+  <section class="panel" id="fechas" aria-label="Fechas">
     <div id="fecha-hoy-banner"></div>
     <div class="card cal-card">
       <div class="cal-head">
@@ -956,6 +949,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
         <h2><i class="bi bi-calendar3"></i> Próximos cobros y pagos</h2>
         <div id="fechas-list"></div>
         <div style="margin-top:6px;"><button type="button" onclick="addFecha()" style="font-family:var(--fm);font-size:11px;color:var(--pine);background:none;border:1px dashed var(--line);border-radius:8px;padding:7px 14px;cursor:pointer;">+ agregar fecha</button></div>
+        <div class="tip">Las membresías con monto se registran solas en Gastos el día que tocan. Para cancelar una, ponle un “hasta” en meses o quítala.</div>
       </div>
       <div class="stack">
         <div class="card">
@@ -973,10 +967,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     </div>
   </section>
 
-  <section class="panel" id="deudas">
-    <div class="ph">
-      <div><div class="ph-t">Deudas</div><p class="ph-s">Lo que debes y a quién. Ataca primero la de mayor tasa; las de 0% solo con su mensualidad.</p></div>
-    </div>
+  <section class="panel" id="deudas" aria-label="Deudas">
     <div class="grid g75">
       <div class="card">
         <h2><i class="bi bi-fire"></i> Lo caro primero · avalancha</h2>
@@ -999,10 +990,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     </div>
   </section>
 
-  <section class="panel" id="msi">
-    <div class="ph">
-      <div><div class="ph-t">Meses sin intereses</div><p class="ph-s">Tus compras a MSI: cuánto pagas al mes, cuántas mensualidades llevas y cuándo terminan.</p></div>
-    </div>
+  <section class="panel" id="msi" aria-label="Meses sin intereses">
     <div class="card">
       <h2><i class="bi bi-credit-card"></i> Compras a meses sin intereses · 0% — no adelantar</h2>
       <div class="tip" style="margin-top:0;margin-bottom:16px;">Estas compras no cobran interés. Paga solo su mensualidad; conforme terminan, ese dinero se libera. Los saldos se conectan con tu pestaña de Deudas — ahí ves tarjeta + MSI sumados por banco.</div>
@@ -1012,10 +1000,7 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
     </div>
   </section>
 
-  <section class="panel" id="ahorro">
-    <div class="ph">
-      <div><div class="ph-t">Ahorro</div><p class="ph-s">Tu fondo de emergencia: aparta poco a poco hasta cubrir al menos un mes de gastos.</p></div>
-    </div>
+  <section class="panel" id="ahorro" aria-label="Ahorro">
     <div class="card hero gold">
       <h2><i class="bi bi-piggy-bank"></i> <span id="fondo-nombre">Fondo de emergencia</span></h2>
       <div class="big"><span id="saved-now">$0</span> <small id="saved-goal">de $12,000</small></div>
@@ -1061,14 +1046,10 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
   </section>
 
   <!-- ═══ INVERTIR ═══ -->
-  <section class="panel" id="invertir">
-    <div class="ph">
-      <div><div class="ph-t">Invertir</div><p class="ph-s">Elige cuánto riesgo quieres tomar, simula cuánto podría crecer tu dinero y mira dónde se puede invertir. Es información general, no asesoría.</p></div>
-      <button type="button" class="ph-r" onclick="abrirManualInv()" style="cursor:pointer;" title="Conceptos, glosario, impuestos y checklist"><i class="bi bi-info-circle"></i> Manual</button>
-    </div>
+  <section class="panel" id="invertir" aria-label="Invertir">
     <div id="inv-banner"></div>
     <div class="card">
-      <h2><i class="bi bi-signpost-split"></i> 1 · Tu punto de partida</h2>
+      <div class="c-h"><h2><i class="bi bi-signpost-split"></i> 1 · Tu punto de partida</h2><button type="button" class="ph-r" onclick="abrirManualInv()" style="cursor:pointer;" title="Conceptos, glosario, impuestos y checklist"><i class="bi bi-info-circle"></i> Manual</button></div>
       <div id="inv-escalera"></div>
     </div>
     <div class="grid g2">
@@ -1140,16 +1121,11 @@ button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
   </div>
 
   <!-- ═══ RESUMEN ═══ -->
-  <section class="panel" id="resumen">
-    <div class="ph">
-      <div><div class="ph-t">Resumen</div><p class="ph-s">Tu mes de un vistazo: cómo vas, a dónde se fue el dinero y qué conviene mejorar.</p></div>
-      <label class="mes-pick"><span>Mes</span><select id="res-mes" onchange="cambiarMesResumen(this.value)"></select></label>
-    </div>
-
+  <section class="panel" id="resumen" aria-label="Resumen">
     <div class="card hero violet res-hero">
       <div class="res-hero-top">
         <span class="chip-status" id="res-status"></span>
-        <span class="res-mes" id="resumen-mes-lbl"></span>
+        <label class="mes-pick"><span>Mes</span><select id="res-mes" onchange="cambiarMesResumen(this.value)"></select></label>
       </div>
       <div class="res-hero-main">
         <div><div class="res-big-l">Balance al cierre del mes</div><div class="big" id="r-net">$0</div></div>
@@ -2607,7 +2583,6 @@ function limiteRow(nombre,valor,limite,esMeta){
 function renderResumen(){
   poblarMeses();
   const mesActivo=$('#mes-sel')?$('#mes-sel').value:today().slice(0,7);
-  $('#resumen-mes-lbl').textContent=mesLabel(mesActivo);
   const st=statsDelMes(mesActivo);
   const prevKey=mesAnterior(mesActivo);
   const hayPrev=S.movs.some(m=>m.date.slice(0,7)===prevKey)||(S.ahorros||[]).some(a=>a.date&&a.date.slice(0,7)===prevKey);
