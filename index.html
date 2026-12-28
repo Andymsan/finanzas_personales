@@ -1841,16 +1841,18 @@ function renderSobrante(inMonth,outMonth,anterior){
   const caras=S.debts.filter(d=>d.hot&&d.bal>0).sort((a,b)=>(parseFloat(b.rate)||0)-(parseFloat(a.rate)||0)||b.bal-a.bal);
   const top=caras[0];
   let destino,detalle,col;
-  if(saved<fondoMeta){
-    const falta=fondoMeta-saved;
+  // con deuda cara basta un colchón inicial (10% de tu meta); la meta completa se junta cuando ya no hay deuda cara
+  const fondoAhora=top?fondoMeta*0.1:fondoMeta;
+  if(saved<fondoAhora){
+    const falta=fondoAhora-saved;
     const aFondo=Math.min(sobra,falta);
     destino=`Aparta ${money(aFondo)} a tu fondo de emergencia`;
-    detalle=`Te faltan ${money(falta)} para el colchón mínimo (${money(fondoMeta)}). Un fondo evita que vuelvas a la tarjeta en una emergencia. Ponlo en tu Cajita Nu (13%) o Didi (15%).`;
+    detalle=`Te faltan ${money(falta)} para ${top?'tu colchón inicial ('+money(fondoAhora)+' de '+money(fondoMeta)+')':'completar tu colchón ('+money(fondoMeta)+')'}. Un fondo evita que vuelvas a la tarjeta en una emergencia. Ponlo en tu Cajita Nu (13%) o Didi (15%).`;
     col='var(--goldd)';
     if(sobra>falta){detalle+=` Los ${money(sobra-falta)} restantes, directo a ${top?top.name:'tu deuda más cara'}.`;}
   } else if(top){
     destino=`Abona ${money(sobra)} a ${top.name}`;
-    detalle=`Es tu deuda más cara (${top.rate}). Cada peso aquí te ahorra más que cualquier inversión. Ya tienes tu fondo, así que ataca con todo. Saldo: ${money(top.bal)}.`;
+    detalle=`Es tu deuda más cara (${top.rate}). Cada peso aquí te ahorra más que cualquier inversión. ${saved<fondoMeta?'Ya tienes un colchón inicial; termina esta deuda y después completa tu meta de '+money(fondoMeta)+'.':'Ya tienes tu fondo, así que ataca con todo.'} Saldo: ${money(top.bal)}.`;
     col='var(--danger)';
   } else {
     destino=`Invierte o ahorra ${money(sobra)}`;
