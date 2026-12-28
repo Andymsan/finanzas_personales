@@ -845,8 +845,9 @@ button.ph-r{font-family:var(--fm);}
         </div>
         <div class="card">
           <h2><i class="bi bi-pencil"></i> Actualiza un saldo</h2>
+          <div class="frow"><select id="d-campo" aria-label="Qué vas a cambiar" onchange="$('#d-val').placeholder=this.value==='aFavor'?'A favor':'Nuevo saldo'"><option value="bal">Lo que debo</option><option value="aFavor">Saldo a favor (pagué de más)</option></select></div>
           <div class="frow"><select id="d-sel"></select><input class="amt" id="d-val" type="text" inputmode="decimal" placeholder="Nuevo saldo"><button class="btn btn-ink" onclick="updDebt()">Guardar</button></div>
-          <div class="savenote" style="margin-top:8px;">Cada vez que pagues, baja el saldo aquí y verás la barra achicarse.</div>
+          <div class="savenote" style="margin-top:8px;">Cada vez que pagues, baja el saldo aquí y verás la barra achicarse. Si pagaste de más, elige “Saldo a favor”; escribe 0 para quitarlo.</div>
         </div>
       </div>
     </div>
@@ -2451,7 +2452,16 @@ function updDebt(){
   const i=+$('#d-sel').value,v=parseMoney(raw);
   if(isNaN(v)){alert('No reconozco ese saldo. Escribe solo números, por ejemplo 58000.');return;}
   if(!S.debts[i]){alert('Primero agrega una deuda con “+ agregar deuda”.');return;}
-  S.debts[i].bal=Math.max(0,v);$('#d-val').value='';save();renderDeudas();
+  const d=S.debts[i];
+  if($('#d-campo').value==='aFavor'){
+    if(v<0){alert('Escribe el saldo a favor como número positivo, por ejemplo 250.');return;}
+    if(v>0&&d.bal>0){alert(`Todavía debes ${moneyC(d.bal)} en ${d.name}. Solo puede haber saldo a favor cuando la deuda está en $0: corrige primero lo que debes.`);return;}
+    if(v>0)d.aFavor=r2(v);else delete d.aFavor;
+  }else{
+    d.bal=Math.max(0,v);
+    if(d.bal>0)delete d.aFavor;   // si debes, ya no hay saldo a favor
+  }
+  $('#d-val').value='';save();renderDeudas();
 }
 
 function renderMSI(){
