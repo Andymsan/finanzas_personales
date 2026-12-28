@@ -495,6 +495,34 @@ button.ph-r{font-family:var(--fm);}
 :root[data-dalto] .rate.zero{color:#005c91;}
 :root[data-tema="oscuro"][data-dalto] .rate.hot{color:var(--danger);}
 :root[data-tema="oscuro"][data-dalto] .rate.zero{color:var(--pine);}
+/* mi plan */
+#plan input,#plan select{font-family:var(--fb);font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px;}
+#plan .savenote{font-family:var(--fb);font-size:12px;text-align:left;line-height:1.5;}
+.pl-l{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:4px 0;color:var(--ml);}
+.pl-l span:last-child{font-family:var(--fm);white-space:nowrap;}
+.pl-l.tot{border-top:1px solid var(--line);margin-top:5px;padding-top:9px;font-weight:600;font-size:15px;color:var(--ink);}
+.pl-h{font-size:12px;font-weight:600;color:var(--violet);margin:16px 0 4px;}
+.pl-p,.pl-o{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;}
+.pl-p:last-of-type,.pl-o:last-of-type{border-bottom:none;}
+.pl-pt{flex:1;min-width:0;overflow-wrap:anywhere;}
+.pl-ps{font-size:11.5px;color:var(--muted);font-weight:400;}
+.pl-p.ok .pl-pt>div:first-child{text-decoration:line-through;color:var(--muted);}
+.pl-m{font-family:var(--fm);white-space:nowrap;}
+.pl-ck{background:none;border:none;padding:4px;font-size:20px;line-height:1;color:var(--muted);}
+button.pl-ck:not(:disabled){cursor:pointer;color:var(--violet);}
+.pl-p.ok .pl-ck,.pl-p.ok button.pl-ck:not(:disabled){color:var(--pine);}
+.pl-a{background:none;border:none;padding:0;color:var(--violet);cursor:pointer;font:inherit;font-size:12px;text-decoration:underline;}
+.pl-n{width:22px;height:22px;flex:none;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:11px;font-family:var(--fm);}
+.pl-f{text-align:right;font-weight:600;font-size:13px;white-space:nowrap;}
+.pl-ud{display:flex;flex-direction:column;}
+.pl-ud button{background:none;border:none;color:var(--violet);cursor:pointer;font-size:10px;padding:4px 6px;line-height:1;}
+.pl-ud button:disabled{opacity:.25;cursor:default;}
+.pl-q{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.55;}
+.pl-qh{display:flex;justify-content:space-between;gap:10px;}
+.pl-qh span{font-family:var(--fm);font-size:12px;}
+.pl-t{width:100%;border-collapse:collapse;font-size:12.5px;}
+.pl-t th{text-align:left;font-weight:600;color:var(--muted);font-size:11px;}
+.pl-t td,.pl-t th{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);vertical-align:top;}
 </style>
 </head>
 <body>
@@ -595,6 +623,7 @@ button.ph-r{font-family:var(--fm);}
 
     <nav class="tabs">
       <button class="tab active" data-p="gastos"><i class="bi bi-wallet2"></i> Gastos</button>
+      <button class="tab" data-p="plan"><i class="bi bi-signpost-split"></i> Mi plan</button>
       <button class="tab" data-p="presupuesto"><i class="bi bi-bar-chart-line"></i> Presupuesto</button>
       <button class="tab" data-p="fechas"><i class="bi bi-calendar3"></i> Fechas</button>
       <div class="nav-sep"></div>
@@ -765,6 +794,33 @@ button.ph-r{font-family:var(--fm);}
         </div>
       </div>
     </details>
+  </section>
+
+  <!-- ═══ MI PLAN ═══ -->
+  <section class="panel" id="plan">
+    <div class="ph">
+      <div><div class="ph-t">Mi plan</div><p class="ph-s">Qué hacer con cada quincena y cuándo terminas. Se recalcula solo con tus saldos, tu presupuesto y tus fechas.</p></div>
+    </div>
+    <div id="plan-vacio" class="card" style="display:none;"></div>
+    <div id="plan-cuerpo" class="grid g2">
+      <div class="stack">
+        <div class="card"><h2><i class="bi bi-signpost-split"></i> <span id="plan-q-t">Esta quincena</span></h2><div id="plan-q"></div></div>
+        <div class="card"><h2><i class="bi bi-calendar-range"></i> Quincena por quincena</h2><div id="plan-tabla"></div></div>
+      </div>
+      <div class="stack">
+        <div class="card"><h2><i class="bi bi-flag"></i> Cuándo terminas</h2><div id="plan-fechas"></div></div>
+        <div class="card">
+          <h2><i class="bi bi-question-diamond"></i> ¿Y si…?</h2>
+          <label class="fld" for="ys-sueldo">Me pagan por quincena</label><input class="amt" id="ys-sueldo" type="text" inputmode="decimal" placeholder="igual que hoy" style="width:100%;">
+          <label class="fld" for="ys-renta" style="margin-top:10px;">Pago de renta al mes</label><input class="amt" id="ys-renta" type="text" inputmode="decimal" placeholder="$0" style="width:100%;">
+          <label class="fld" for="ys-mes" style="margin-top:10px;">El sueldo o la renta cambian</label><select id="ys-mes" style="width:100%;"></select>
+          <label class="fld" for="ys-extra" style="margin-top:10px;">Gasto algo extra esta quincena</label><input class="amt" id="ys-extra" type="text" inputmode="decimal" placeholder="$0" style="width:100%;">
+          <button type="button" class="btn btn-ink" style="width:100%;margin-top:12px;" onclick="planYsiLeer()">Ver qué pasa</button>
+          <div class="savenote" style="margin-top:8px;">Es solo una prueba: no cambia tus datos.</div>
+          <div id="plan-ysi" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="panel" id="presupuesto">
@@ -1166,7 +1222,7 @@ function cambiosLocales(base,local){
   const B=new Map((base.movs||[]).map(m=>[m.id,m])),L=new Map((local.movs||[]).map(m=>[m.id,m])),r=[];
   L.forEach((m,id)=>{if(m.auto&&!B.has(id))return;if(!B.has(id))r.push('Registraste: '+txt(m));else if(canon(B.get(id))!==canon(m))r.push('Editaste: '+txt(m));});
   B.forEach((m,id)=>{if(!L.has(id))r.push('Borraste: '+txt(m));});
-  const NOM={debts:'Deudas',msi:'MSI',budgetItems:'Presupuesto',fechas:'Fechas',unicos:'Fechas únicas',ahorros:'Ahorros',metas:'Metas',debitoReal:'Débito real',saldoAjuste:'Saldo inicial del mes',revisarNota:'Nota',ingreso:'Ingreso'};
+  const NOM={debts:'Deudas',msi:'MSI',budgetItems:'Presupuesto',fechas:'Fechas',unicos:'Fechas únicas',ahorros:'Ahorros',metas:'Metas',debitoReal:'Débito real',saldoAjuste:'Saldo inicial del mes',revisarNota:'Nota',ingreso:'Ingreso',plan:'Mi plan'};
   const otras=Object.keys(NOM).filter(k=>k in base&&canon(base[k])!==canon(local[k])).map(k=>NOM[k]);
   // si solo cambiaron las deudas por un movimiento de la lista, no hace falta decirlo aparte
   const sec=r.length?otras.filter(n=>n!=='Deudas'):(local.movs||[]).some(m=>m.auto&&!B.has(m.id))?otras.filter(n=>n!=='Deudas'):otras;
@@ -1372,6 +1428,7 @@ function switchTab(p){
   document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===p));
   if(p==='presupuesto'){renderBudget();setTimeout(renderDonut,50);}
   if(p==='resumen')renderResumen();
+  if(p==='plan')renderPlan();
   if(p==='gastos')setTimeout(()=>renderGastos(),50);
   if(p==='invertir')renderInvertirTab();
 }
@@ -1835,6 +1892,11 @@ function renderSobrante(inMonth,outMonth,anterior){
     box.innerHTML=`<div class="tip" style="border-left-color:var(--danger);margin-bottom:0;"><b>Sin sobrante este mes.</b> Entre gastos y ahorro salieron ${money(-sobra)} más de lo que tenías disponible${anterior>0?' (contando lo que te quedó del mes anterior)':''}. Si se cubrió con crédito, es el ciclo a romper. Revisa qué gasto grande recortar.</div>`;
     return;
   }
+  // con plan activo, el sobrante se reparte ahí (así no hay dos consejos distintos)
+  if(S.plan&&S.plan.inicio){
+    box.innerHTML=`<div class="tip" style="border-left-color:var(--pine);margin-bottom:0;margin-top:14px;"><b>Te sobran ${money(sobra)} este mes.</b><br><span style="font-size:12px;">Antes de usarlos, revisa qué toca en <button type="button" class="pl-a" onclick="switchTab('plan')">Mi plan</button>: una parte puede ser para tus mensualidades.</span></div>`;
+    return;
+  }
   // hay sobrante: aplicar orden de salud financiera
   const saved=fondoAhorrado();
   const fondoMeta=S.goal||12000;
@@ -1883,6 +1945,7 @@ function registerMov(tipo,cat,desc,amt,fecha,motivo,tarjeta,meses){
   if(mov.tarjeta&&meses>=2){
     const nid=Math.max(0,...S.msi.map(x=>x.id||0))+1;
     S.msi.push({id:nid,banco:bancoMsi(mov.tarjeta),nombre:desc||cat,monto:r2(amt/meses),pagadas:0,totales:meses});
+    fijarPago1(S.msi[S.msi.length-1]);
     mov.msiId=nid;
   }
   S.movs.push(mov);
@@ -2639,6 +2702,216 @@ function updDebt(){
   $('#d-val').value='';save();renderDeudas();
 }
 
+// ── Mi plan: reparte cada quincena y calcula cuándo terminas, con tus datos de hoy ──
+// S.plan = {inicio: primera quincena, orden: [claves], meta: {clave: fecha al empezar}, hechos: {q: quincena, k: [pasos palomeados]}}
+const escH=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mesMas=(k,n)=>{const [y,m]=k.split('-').map(Number);return isoDe(new Date(y,m-1+n,1)).slice(0,7);};
+const mesDif=(a,b)=>(+a.slice(0,4)-+b.slice(0,4))*12+(+a.slice(5,7)-+b.slice(5,7));
+const diasEntre=(a,b)=>Math.round((Date.UTC(+b.slice(0,4),+b.slice(5,7)-1,+b.slice(8))-Date.UTC(+a.slice(0,4),+a.slice(5,7)-1,+a.slice(8)))/864e5);
+const diaAntes=f=>isoDe(new Date(+f.slice(0,4),+f.slice(5,7)-1,+f.slice(8)-1));
+const fechaPlan=f=>+f.slice(8)+' '+mesCorto(f.slice(0,7));
+const esMsi=n=>/\bmsi\b/i.test(n);
+// mes en que se paga la próxima mensualidad de ese banco, según su corte y su fecha límite en Fechas
+function mesPagoMsi(banco){
+  const hoy=today(),b=String(banco||'').toLowerCase();
+  const dia=t=>{const f=S.fechas.find(x=>x.tipo===t&&b&&String(x.nom).toLowerCase().includes(b));return f?f.dia:null;};
+  const c=dia('corte')||15,l=dia('límite tarjeta');
+  return mesMas(hoy.slice(0,7),(+hoy.slice(8)<=c?0:1)+(l&&l>c?0:1));
+}
+// primer mes en que se pagó (o se pagará) cada compra: así el plan avanza solo, aunque no actualices "pagadas"
+function pago1Msi(m){return m.pago1||mesMas(mesPagoMsi(m.banco),-m.pagadas);}
+function fijarPago1(m){
+  const n=mesMas(mesPagoMsi(m.banco),-m.pagadas);
+  if(!m.pago1||Math.abs(mesDif(n,m.pago1))>1)m.pago1=n;
+}
+function msiDelMes(mes){return r2(S.msi.reduce((a,m)=>{const i=mesDif(mes,pago1Msi(m));return a+(i>=0&&i<m.totales?m.monto:0);},0));}
+// días de pago desde una fecha (si caen en fin de semana, se adelantan al viernes)
+function planPagos(desde,meses){
+  const out=[];
+  for(let i=0;i<=meses;i++){
+    const mes=mesMas(desde.slice(0,7),i),[y,m]=mes.split('-').map(Number),ult=new Date(y,m,0).getDate();
+    const fs=S.fechas.filter(f=>f.tipo==='ingreso'&&vigente(f,mes)),dias=[...new Set(fs.map(f=>Math.min(f.dia,ult)))];
+    dias.forEach(d=>{
+      const w=new Date(y,m-1,d).getDay();
+      const monto=fs.filter(f=>Math.min(f.dia,ult)===d).reduce((a,f)=>a+(f.monto||(S.ingreso||0)/fs.length),0);
+      out.push({fecha:isoDe(new Date(y,m-1,d-(w===6?1:w===0?2:0))),mes,monto:r2(monto),n:dias.length});
+    });
+  }
+  return out.filter(p=>p.fecha>=desde).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+}
+function presupuestoMes(mes){return (S.budgetItems||[]).reduce((a,g)=>a+g.items.filter(it=>itemActivo(it,mes)).reduce((b,it)=>b+(it.v||0),0),0);}
+// quincena en la que estás: la última que ya llegó desde que empezaste el plan; si no, la que sigue
+function planQuincena(){
+  const hoy=today(),ini=S.plan&&S.plan.inicio;
+  if(ini&&ini<=hoy){const ps=planPagos(ini,mesDif(hoy.slice(0,7),ini.slice(0,7))+1).filter(p=>p.fecha<=hoy);if(ps.length)return ps[ps.length-1];}
+  return planPagos(ini&&ini>hoy?ini:hoy,2)[0]||null;
+}
+// lo que falta de cada deuda y meta al arrancar la quincena (regresa lo que ya abonaste en ella)
+function planObjetivos(q){
+  const en=m=>m.date>=q,suma=l=>l.reduce((a,m)=>a+m.amt,0),out=[];
+  S.debts.filter(d=>!esMsi(d.name)).forEach(d=>{
+    const hecho=suma(S.movs.filter(m=>en(m)&&m.tipo==='deuda'&&m.cat===d.name));
+    // las compras con tarjeta de esta quincena ya salen de tu presupuesto: no se cobran dos veces
+    const nuevas=suma(S.movs.filter(m=>en(m)&&m.tarjeta===d.name&&m.cat!=='Intereses'));
+    out.push({k:'d:'+d.name,nom:d.name,tipo:'deuda',hot:!!d.hot,tasa:d.hot?tasaAnualDeuda(d):0,falta:Math.max(0,r2(d.bal+hecho-nuevas)),hecho:r2(hecho)});
+  });
+  const ap=id=>r2(suma((S.ahorros||[]).filter(a=>a.date&&a.date>=q&&(id==null?!a.meta:a.meta===id))));
+  (S.metas||[]).forEach(m=>{const h=ap(m.id);out.push({k:'m:'+m.id,id:m.id,nom:m.nom,tipo:'meta',falta:Math.max(0,r2(m.meta-ahorradoMeta(m.id)+h)),hecho:h});});
+  if(S.goal>0){const h=ap(null);out.push({k:'fondo',nom:S.goalNombre||'Fondo de emergencia',tipo:'fondo',falta:Math.max(0,r2(S.goal-fondoAhorrado()+h)),hecho:h});}
+  return out;
+}
+// orden sugerido: deuda cara (mayor tasa primero) → deudas chicas → metas → fondo → lo demás sin interés
+function planOrdenar(objs,q){
+  const paso=o=>o.tipo==='deuda'?(o.hot?0:o.falta<=q.monto?1:4):o.tipo==='meta'?2:3;
+  const sug=objs.slice().sort((a,b)=>paso(a)-paso(b)||(b.tasa||0)-(a.tasa||0)||a.falta-b.falta);
+  const ord=S.plan&&S.plan.orden;if(!ord)return sug;
+  const i=o=>{const x=ord.indexOf(o.k);return x>=0?x:o.hot?-1:ord.length;};
+  return sug.map((o,n)=>[o,n]).sort((a,b)=>i(a[0])-i(b[0])||a[1]-b[1]).map(x=>x[0]);
+}
+// lo que quedó de antes de la quincena, sin contar lo apartado para mensualidades
+function planTraias(q){
+  const ini=S.plan&&S.plan.inicio;
+  if(!ini||q.fecha<=ini||q.fecha>today())return {monto:0,apartado:0};
+  const ps=planPagos(ini,mesDif(q.fecha.slice(0,7),ini.slice(0,7))+1).filter(p=>p.fecha<q.fecha);
+  let ap=ps.filter(p=>p.mes===q.mes).reduce((a,p)=>a+msiDelMes(mesMas(p.mes,1))/p.n,0);
+  if(!ps.some(p=>p.mes===q.mes)){
+    // primera quincena del mes: lo que apartaste el mes pasado puede seguir ahí, si aún no pagas las mensualidades
+    const prev=ps.filter(p=>p.mes===mesMas(q.mes,-1)).reduce((a,p)=>a+msiDelMes(q.mes)/p.n,0);
+    const pag=S.movs.filter(m=>m.tipo==='deuda'&&esMsi(m.cat)&&m.date.slice(0,7)===q.mes&&m.date<q.fecha).reduce((a,m)=>a+m.amt,0);
+    ap+=Math.max(0,prev-pag);
+  }
+  return {monto:r2(balanceAl(diaAntes(q.fecha))-ap),apartado:r2(ap)};
+}
+// simula quincena por quincena. y = cambios de "¿Y si…?": {sueldo, sueldoMes, renta, rentaMes, extra}
+function planCalcular(y){
+  y=y||{};
+  const hoy=today(),q=planQuincena();if(!q)return null;
+  const actual=q.fecha<=hoy,ps=planPagos(q.fecha,121),objs=planOrdenar(planObjetivos(q.fecha),q);
+  const trae=planTraias(q),fines={},filas=[];
+  const sueldoReal=actual?r2(S.movs.filter(m=>m.tipo==='ingreso'&&m.cat==='Sueldo'&&m.date>=q.fecha&&m.date<=hoy).reduce((a,m)=>a+m.amt,0)):0;
+  let arrastre=0,interes=0;
+  const cobra=dias=>objs.forEach(o=>{if(o.tasa&&o.falta>0){const i=r2(o.falta*o.tasa/100/360*dias*1.16);o.falta=r2(o.falta+i);interes+=i;}});
+  if(!actual)cobra(diasEntre(hoy,q.fecha));
+  const lista=objs.filter(o=>o.falta>0).map(o=>({...o}));
+  for(let i=0;i<ps.length-1&&i<240;i++){
+    const p=ps[i],sig=ps[i+1].fecha,desde=i===0&&!actual?hoy:p.fecha;
+    let entra=i===0&&sueldoReal>0?sueldoReal:p.monto;
+    if(y.sueldo!=null&&p.mes>=(y.sueldoMes||''))entra=y.sueldo;
+    const vida=r2(presupuestoMes(p.mes)/p.n),renta=y.renta&&p.mes>=(y.rentaMes||'')?r2(y.renta/p.n):0;
+    const msi=r2(msiDelMes(mesMas(p.mes,1))/p.n);
+    const un=(S.unicos||[]).filter(u=>u.fecha&&u.monto&&u.fecha>=desde&&u.fecha<sig);
+    const otros=un.filter(u=>u.tipo==='ingreso').reduce((a,u)=>a+u.monto,0),gastos=un.filter(u=>u.tipo!=='ingreso');
+    const trajo=i===0?trae.monto:0,extra=i===0&&y.extra?y.extra:0;
+    let l=r2(entra+otros+trajo+arrastre-vida-renta-msi-extra-gastos.reduce((a,u)=>a+u.monto,0));
+    const f={fecha:p.fecha,entra,otros,trajo,arrastre,vida,renta,msi,gastos,extra,libre:l,pagos:[]};
+    objs.forEach(o=>{
+      if(l<=0||o.falta<=0)return;
+      const v=r2(Math.min(l,o.falta));o.falta=r2(o.falta-v);l=r2(l-v);
+      const fin=o.falta<=0.005;if(fin){o.falta=0;fines[o.k]=p.fecha;}
+      f.pagos.push({k:o.k,nom:o.nom,tipo:o.tipo,id:o.id,monto:v,fin,hecho:o.hecho});
+    });
+    arrastre=Math.min(0,l);f.sobra=Math.max(0,l);filas.push(f);
+    if(objs.every(o=>o.falta<=0)&&arrastre===0)break;
+    cobra(diasEntre(p.fecha,sig));
+  }
+  return {q,actual,filas,fines,lista,interes:r2(interes),trae};
+}
+let planYsi={},planTodo=false;
+function planGuardarBase(){
+  const c=planCalcular();if(!c)return null;
+  S.msi.forEach(fijarPago1);
+  S.plan=S.plan||{};
+  if(!S.plan.inicio)S.plan.inicio=c.q.fecha;
+  S.plan.orden=planOrdenar(planObjetivos(c.q.fecha),c.q).map(o=>o.k);
+  S.plan.meta=c.fines;
+  return c;
+}
+function planEmpezar(){if(planGuardarBase()){save();renderPlan();}}
+function planNuevaBase(){
+  if(!confirm('¿Comparar desde hoy contra las fechas actuales?\nSe reemplazan las fechas con las que empezaste.'))return;
+  planGuardarBase();save();renderPlan();
+}
+function planPalomear(k){
+  if(!S.plan||!S.plan.inicio)return;
+  const q=planQuincena().fecha,h=S.plan.hechos&&S.plan.hechos.q===q?S.plan.hechos.k.slice():[];
+  S.plan.hechos={q,k:h.includes(k)?h.filter(x=>x!==k):[...h,k]};
+  save();renderPlan();
+}
+function planMover(i,d){
+  const c=planCalcular(planYsi),ks=c.lista.map(o=>o.k),j=i+d;if(j<0||j>=ks.length)return;
+  [ks[i],ks[j]]=[ks[j],ks[i]];
+  S.plan=S.plan||{};S.plan.orden=[...ks,...(S.plan.orden||[]).filter(k=>!ks.includes(k))];
+  save();renderPlan();
+}
+function planOrdenSugerido(){if(S.plan){delete S.plan.orden;save();}renderPlan();}
+// abre el registro ya lleno con el pago o aporte que toca
+function planRegistrar(i){
+  const c=planCalcular(),p=c&&c.filas[0].pagos[i];if(!p)return;
+  const v=r2(Math.max(0,p.monto-(p.hecho||0)));
+  if(p.tipo==='deuda'){switchTab('gastos');setTipo('deuda');$('#g-cat').value=p.nom;$('#g-amt').value=v;$('#g-amt').focus();}
+  else{switchTab('ahorro');$('#sv-meta').value=p.tipo==='meta'?String(p.id):'';$('#sv-amt').value=v;$('#sv-desc').value='Quincena '+fechaPlan(c.q.fecha);$('#sv-amt').focus();}
+}
+function planYsiLeer(){
+  const num=id=>{const t=$(id).value.trim();if(!t)return null;const v=parseMoney(t);return isNaN(v)||v<0?undefined:v;};
+  const a=num('#ys-sueldo'),b=num('#ys-renta'),c=num('#ys-extra');
+  if([a,b,c].includes(undefined)){alert('No reconozco ese monto. Escribe solo números, por ejemplo 5000.');return;}
+  planYsi={};
+  if(a!=null){planYsi.sueldo=a;planYsi.sueldoMes=$('#ys-mes').value;}
+  if(b){planYsi.renta=b;planYsi.rentaMes=$('#ys-mes').value;}
+  if(c)planYsi.extra=c;
+  renderPlan();
+}
+function planYsiBorrar(){planYsi={};['#ys-sueldo','#ys-renta','#ys-extra'].forEach(s=>$(s).value='');renderPlan();}
+function planDif(a,b){   // a contra b, en quincenas aproximadas
+  const n=Math.round(diasEntre(b,a)/15.2);
+  return n===0?'<span style="color:var(--pine);">igual</span>':n<0?`<span style="color:var(--pine);">${-n} ${n===-1?'quincena':'quincenas'} antes</span>`:`<span style="color:var(--danger);">${n} ${n===1?'quincena':'quincenas'} después</span>`;
+}
+function renderPlan(){
+  const cont=$('#plan-cuerpo'),vacio=$('#plan-vacio');if(!cont)return;
+  const c=planCalcular();
+  vacio.style.display=c?'none':'block';cont.style.display=c?'':'none';
+  if(!c){vacio.innerHTML='<div class="empty">Para armar tu plan necesito saber cuándo te pagan. Agrega tu día de pago en <b>Fechas</b>, con tipo <b>ingreso</b> y su monto.</div>';return;}
+  const activo=!!(S.plan&&S.plan.inicio),f=c.filas[0],hoy=today();
+  const h=activo&&S.plan.hechos&&S.plan.hechos.q===c.q.fecha?S.plan.hechos.k:[];
+  // 1) quincena
+  $('#plan-q-t').textContent=(c.actual?'Esta quincena':'Tu próxima quincena')+' · '+fechaPlan(c.q.fecha);
+  const lin=(t,v,s)=>`<div class="pl-l"><span>${t}</span><span>${s||''}${moneyC(v)}</span></div>`;
+  let x='<div class="pl-cta">'+lin('Entra',f.entra)+(f.otros?lin('Otros ingresos',f.otros,'+'):'')+(f.trajo?lin(f.trajo>0?'Te quedó de antes':'Te pasaste antes',Math.abs(f.trajo),f.trajo>0?'+':'−'):'')+
+    lin('Para vivir (tu presupuesto)',f.vida,'−')+(f.msi?lin('Mensualidades MSI',f.msi,'−'):'')+f.gastos.map(u=>lin(escH(u.nom),u.monto,'−')).join('')+
+    `<div class="pl-l tot"><span>${f.libre<0?'Te falta':'Para tus deudas y metas'}</span><span>${moneyC(Math.abs(f.libre))}</span></div></div>`;
+  const paso=(ok,t,sub,v,btn)=>`<div class="pl-p${ok?' ok':''}">${btn}<div class="pl-pt"><div>${t}</div><div class="pl-ps">${sub}</div></div><span class="pl-m">${moneyC(v)}</span></div>`;
+  const caja=k=>`<button type="button" class="pl-ck" ${activo?'':'disabled'} aria-pressed="${h.includes(k)}" aria-label="Marcar como hecho" onclick="planPalomear('${k}')"><i class="bi bi-${h.includes(k)?'check-circle-fill':'circle'}"></i></button>`;
+  const pasos=[];
+  if(f.msi)pasos.push([h.includes('msi'),paso(h.includes('msi'),'Aparta para MSI','Se pagan en '+mesCorto(mesMas(c.q.mes,1)),f.msi,caja('msi'))]);
+  f.gastos.forEach(u=>{const k='u:'+u.id,ok=h.includes(k);pasos.push([ok,paso(ok,escH(u.nom),'Vence el '+fechaPlan(u.fecha)+(u.fecha<f.fecha?' · <b style="color:var(--danger);">antes de tu quincena</b>':''),u.monto,caja(k))]);});
+  f.pagos.forEach((p,i)=>{
+    const he=c.actual?Math.min(p.monto,p.hecho||0):0,ok=he>=p.monto-0.5,verbo=p.tipo==='deuda'?'Paga ':'Aparta para ';
+    pasos.push([ok,paso(ok,verbo+escH(p.nom),(p.fin?'<b style="color:var(--pine);">queda lista</b>':'abono')+(he>0&&!ok?' · llevas '+moneyC(he):'')+(c.actual&&!ok?` · <button type="button" class="pl-a" onclick="planRegistrar(${i})">registrar</button>`:''),p.monto,`<span class="pl-ck"><i class="bi bi-${ok?'check-circle-fill':'circle'}"></i></span>`)]);
+  });
+  x+=`<div class="pl-h">Qué hacer con ese dinero${c.actual?` · ${pasos.filter(p=>p[0]).length} de ${pasos.length} listos`:''}</div>`+pasos.map(p=>p[1]).join('');
+  if(f.sobra>0)x+=`<div class="tip">Después de todo esto te quedan <b>${money(f.sobra)}</b> libres.</div>`;
+  if(f.libre<0)x+='<div class="tip" style="border-left-color:var(--danger);"><b>No alcanza esta quincena.</b> Baja algo de tu presupuesto o mueve un pago; lo que falte se resta de la siguiente.</div>';
+  if(f.gastos.some(u=>u.fecha<f.fecha))x+='<div class="tip" style="border-left-color:var(--danger);">Hay un pago que vence antes de que entre tu dinero. Lo cuento en esta quincena; si lo vas a pagar otro día, cambia su fecha en <b>Fechas</b>.</div>';
+  if(!activo)x+='<button type="button" class="btn btn-ink" style="margin-top:14px;width:100%;" onclick="planEmpezar()">Empezar mi plan</button><div class="savenote" style="margin-top:8px;">Guarda estas fechas para comparar después si vas adelante o atrás.</div>';
+  else x+=`<div class="savenote" style="margin-top:10px;">${c.actual?'Los pagos y aportes se palomean solos cuando los registras. MSI y pagos únicos los marcas tú.':'Podrás registrar los pagos cuando entre tu quincena.'} Cubre siempre el mínimo de cada tarjeta.</div>`;
+  $('#plan-q').innerHTML=x;
+  // 2) fechas en que terminas
+  const base=activo&&S.plan.meta||{},ys=Object.keys(planYsi).length?planCalcular(planYsi):null;
+  const cuando=(r,k)=>r.fines[k]?fechaPlan(r.fines[k]):'<span style="color:var(--danger);">no alcanza</span>';
+  $('#plan-fechas').innerHTML=c.lista.length?c.lista.map((o,i)=>`<div class="pl-o"><span class="pl-n">${i+1}</span><div class="pl-pt"><div>${escH(o.nom)}</div><div class="pl-ps">${c.actual&&o.falta-(o.hecho||0)<=0.5?'<b style="color:var(--pine);">listo</b>':(o.tipo==='deuda'?'debes ':'faltan ')+money(o.falta-(c.actual?o.hecho||0:0))+(o.tasa?' · cobra intereses':'')}</div></div><div class="pl-f">${cuando(c,o.k)}${base[o.k]&&c.fines[o.k]?`<div class="pl-ps">${planDif(c.fines[o.k],base[o.k])}</div>`:''}</div><span class="pl-ud"><button type="button" aria-label="Subir" onclick="planMover(${i},-1)" ${i?'':'disabled'}>▲</button><button type="button" aria-label="Bajar" onclick="planMover(${i},1)" ${i<c.lista.length-1?'':'disabled'}>▼</button></span></div>`).join('')+
+    `<div class="savenote" style="margin-top:10px;">Se paga en este orden; cámbialo con las flechas. ${c.interes>0?'Incluye ~'+money(c.interes)+' de intereses. ':''}<button type="button" class="pl-a" onclick="planOrdenSugerido()">usar orden sugerido</button>${activo?' · <button type="button" class="pl-a" onclick="planNuevaBase()">comparar desde hoy</button>':''}</div>`
+    :'<div class="tip" style="margin-top:0;">No te queda ninguna deuda ni meta pendiente.</div>';
+  // 3) ¿y si…?
+  const sm=$('#ys-mes');
+  if(!sm.options.length||sm.options[0].value!==hoy.slice(0,7)){const v=sm.value;sm.innerHTML=Array.from({length:13},(_,i)=>mesMas(hoy.slice(0,7),i)).map(k=>`<option value="${k}">desde ${mesCorto(k)}</option>`).join('');if(v>=hoy.slice(0,7))sm.value=v;}
+  $('#plan-ysi').innerHTML=ys?`<table class="pl-t"><tr><th></th><th>Tu plan</th><th>Con el cambio</th></tr>${c.lista.map(o=>`<tr><td>${escH(o.nom)}</td><td>${cuando(c,o.k)}</td><td>${cuando(ys,o.k)}${c.fines[o.k]&&ys.fines[o.k]?`<div class="pl-ps">${planDif(ys.fines[o.k],c.fines[o.k])}</div>`:''}</td></tr>`).join('')}</table>`+
+    (ys.filas.some(z=>z.libre<0)?`<div class="tip" style="border-left-color:var(--danger);"><b>No te alcanzaría</b> en la quincena del ${fechaPlan(ys.filas.find(z=>z.libre<0).fecha)}: faltarían ${money(-ys.filas.find(z=>z.libre<0).libre)}.</div>`:'')+'<button type="button" class="pl-a" style="margin-top:8px;" onclick="planYsiBorrar()">quitar cambios</button>':'';
+  // 4) quincena por quincena
+  const vis=planTodo?c.filas:c.filas.slice(0,6);
+  $('#plan-tabla').innerHTML=vis.map(z=>`<div class="pl-q"><div class="pl-qh"><b>${fechaPlan(z.fecha)}</b><span>${z.libre<0?'<span style="color:var(--danger);">faltan '+money(-z.libre)+'</span>':money(z.libre)+' para metas'}</span></div><div class="pl-ps">MSI ${money(z.msi)}${z.gastos.map(u=>' · '+escH(u.nom)+' '+money(u.monto)).join('')}</div><div>${z.pagos.map(p=>escH(p.nom)+' <b>'+money(p.monto)+'</b>'+(p.fin?' <span style="color:var(--pine);">✓ termina</span>':'')).join(' · ')}${z.sobra>0?(z.pagos.length?' · ':'')+'sobran <b>'+money(z.sobra)+'</b>':''}</div></div>`).join('')+
+    (c.filas.length>6?`<button type="button" class="pl-a" style="margin-top:10px;" onclick="planTodo=!planTodo;renderPlan()">${planTodo?'ver menos':'ver las '+c.filas.length+' quincenas'}</button>`:'');
+}
+
 // ── freno de MSI: cuánto pagarías en cada corte y tu tope mensual ──
 // tope: el que tú pongas; si no, 10% de tu ingreso mensual redondeado a $500
 function msiTope(){return S.msiTope>0?S.msiTope:Math.round((S.ingreso||0)*0.1/500)*500;}
@@ -2699,6 +2972,7 @@ function addMsi(){
   if(!cabeEnTopeMsi(monto,totales-pagadas))return;
   const nextId=Math.max(0,...S.msi.map(m=>m.id))+1;
   S.msi.push({id:nextId,banco,nombre,monto,pagadas,totales});
+  fijarPago1(S.msi[S.msi.length-1]);
   save();renderMSI();renderBudget();renderDeudas();
 }
 function editMsi(id){
@@ -2707,7 +2981,7 @@ function editMsi(id){
   if(isNaN(monto)||monto<=0){alert('No reconozco ese monto.');return;}
   const pagadas=parseInt(prompt('Mensualidades ya pagadas:',m.pagadas),10);
   if(isNaN(pagadas)||pagadas<0){alert('Escribe un número válido.');return;}
-  m.monto=monto;m.pagadas=pagadas;
+  m.monto=monto;m.pagadas=pagadas;fijarPago1(m);
   save();renderMSI();renderBudget();renderDeudas();
 }
 function delMsi(id){
@@ -2970,7 +3244,7 @@ $('#s-goal').onchange=e=>{const v=parseMoney(e.target.value);S.goal=isNaN(v)?120
 const cardDe=sel=>()=>{const e=document.querySelector(sel);return e?e.closest('.card'):null;};
 const TOUR=[
   {t:'¡Bienvenido a Mi dinero!',x:'Te muestro en un minuto para qué sirve cada parte. Puedes salir cuando quieras y repetirlo después con el botón <b>Tutorial</b> del menú.'},
-  {tab:'gastos',sel:'.tabs',t:'Tu menú',x:'Desde aquí te mueves entre secciones: <b>Gastos</b> (el día a día), <b>Presupuesto</b>, <b>Fechas</b>, <b>Deudas</b>, <b>MSI</b>, <b>Ahorro</b>, <b>Invertir</b> (aprender) y <b>Resumen</b>.'},
+  {tab:'gastos',sel:'.tabs',t:'Tu menú',x:'Desde aquí te mueves entre secciones: <b>Gastos</b> (el día a día), <b>Mi plan</b> (qué hacer con cada quincena), <b>Presupuesto</b>, <b>Fechas</b>, <b>Deudas</b>, <b>MSI</b>, <b>Ahorro</b>, <b>Invertir</b> (aprender) y <b>Resumen</b>.'},
   {tab:'gastos',sel:'.kpis',t:'Tus 3 números clave',x:'Siempre a la vista: cuánto te queda hoy para gastos pequeños, cuánto debes en deuda cara y cuánto llevas ahorrado.'},
   {tab:'presupuesto',sel:'#pres-ingreso',t:'Paso 1: tu ingreso',x:'Toca este botón y escribe cuánto ganas al mes. Con eso la app calcula porcentajes y cuánto te queda libre.'},
   {tab:'presupuesto',sel:()=>document.querySelector('#budget-tbl .btbl'),t:'Paso 2: tu presupuesto',x:'Decide cuánto gastarás en cada cosa. Ponle monto con <b>editar</b>, quita con <b>×</b> lo que no uses o agrega lo tuyo con <b>+ agregar</b>. Más adelante verás aquí cuánto llevas gastado contra lo planeado.'},
@@ -2986,6 +3260,7 @@ const TOUR=[
   {tab:'msi',sel:cardDe('#msi-groups'),t:'Meses sin intereses',x:'Tus compras a MSI: mensualidad, cuántas llevas pagadas y cuándo terminan. La suma se cuenta sola en tu presupuesto.'},
   {tab:'ahorro',sel:'#ahorro .hero',t:'Tu fondo de emergencia',x:'Define tu meta (por ejemplo, un mes de gastos) y registra tus aportes. Lo que ahorras se descuenta de tu saldo para que no lo gastes por error.'},
   {tab:'invertir',sel:'#invertir .grid .card',t:'Aprende a invertir',x:'Responde 3 preguntas para saber cuánto riesgo quieres tomar, simula cuánto podría crecer tu dinero y mira dónde se puede invertir. El botón <b>Manual</b> explica los conceptos. Es información general, no asesoría.'},
+  {tab:'plan',sel:cardDe('#plan-q'),t:'Mi plan',x:'Reparte cada quincena entre vivir, MSI, deudas y metas, y te dice cuándo terminas. En <b>¿Y si…?</b> pruebas un cambio de sueldo, una renta o un gasto extra sin tocar tus datos.'},
   {tab:'resumen',sel:'.res-hero',t:'Tu resumen del mes',x:'Cómo vas de un vistazo: tu balance, a dónde se fue el dinero, comparación contra el mes anterior y consejos. Te conviene revisarlo al cerrar cada mes.'},
   {tab:'gastos',t:'¡Listo para empezar!',x:'Empieza por definir tu <b>ingreso</b> y tu <b>presupuesto</b>, y luego registra tu primer gasto. Si quieres repetir este recorrido, usa el botón <b>Tutorial</b> del menú.'}
 ];
@@ -3185,6 +3460,7 @@ function aplicarExtras(p,copia,log){
       if(c.length!==1){L('MSI',(c.length?`Hay ${c.length} coincidencias`:'No encontré')+' para actualizar: '+JSON.stringify(u.buscar),true);return;}
       const m=c[0],antes=desc(m);
       copiarCampos(m,u,['nombre','monto','pagadas','totales','nota']);
+      if('pagadas' in u)fijarPago1(m);
       L('MSI','Actualizar: '+antes+' → '+desc(m));
     });
     (p.msi.agregar||[]).forEach(a=>{
@@ -3451,7 +3727,7 @@ function initApp(){
   onTipoChange();
   document.querySelectorAll('#limit-seg button').forEach(x=>x.classList.toggle('on',x.dataset.v===S.limitView));
   renderPresets();renderGoalPresets();
-  renderGastos();renderBudget();renderDeudas();renderMSI();renderAhorro();renderFechas();
+  renderGastos();renderBudget();renderDeudas();renderMSI();renderAhorro();renderFechas();renderPlan();
   setTimeout(renderDonut,100);
   if(S.nuevo&&!tourOn)setTimeout(tourStart,700);
   avisoAuto(autoNuevos);
